@@ -75,3 +75,30 @@ def test_dynamic_http(api):
     body["assignments"][0][1] = "A"
     assert api("confirm", body, 400)["error"]
     assert api("optimize", {"scenario": case, "objective": 999}, 400)["error"]
+
+
+def test_report_api(api):
+    demo = api("reports/demo")
+    scenario = {k: demo["scenario"][k] for k in ("groups", "shelters", "confirmed")}
+    payload = {"scenario": scenario, "reports": demo["reports"]}
+    reply = api("reports/analyze", {**payload, "id": "R2"})
+    assert reply["analysis"]["method"] == "duplicate-v1"
+    assert reply["reports"] == demo["reports"] and not reply["changed"]
+    assert api("reports/add", {**payload, "report": demo["reports"][1]}, 400)["error"]
+    report = {**demo["reports"][1], "id": "R5"}
+    incoming = api("reports/add", {**payload, "report": report})
+    assert incoming["reports"][-1]["status"] == "pending"
+    assert len(incoming["analysis"]["matches"]) == 4
+    action = {"action": "link", "incident": "I1", "size": 5, "needs_access": True}
+    updated = api("reports/review", {**payload, "id": "R4", "decision": action})
+    assert updated["changed"] and updated["scenario"]["groups"][0]["size"] == 5
+    assert updated["reports"][0]["size"] == 4
+    revised = {k: updated["scenario"][k] for k in scenario}
+    assert api("optimize", {"scenario": revised})["plan"]["accommodated"] == 8
+    assert api("reports/review", {**payload, "id": "R4", "decision": {}}, 400)["error"]
+    assert api("reports/add", b"x" * 24577, 413)["error"]
+    assert api("greedy", b"x" * 8193, 413)["error"]
+    many = [{**report, "id": f"R{i}", "description": chr(0x915)*160} for i in range(15)]
+    body = json.dumps({"scenario": scenario, "reports": many, "id": "R1"}, ensure_ascii=False).encode()
+    assert 8192 < len(body) < 24576
+    assert len(api("reports/analyze", body)["analysis"]["matches"]) == 14

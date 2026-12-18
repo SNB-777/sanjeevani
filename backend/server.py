@@ -5,7 +5,7 @@ import socket
 from time import monotonic
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
-from .api import MAX_BYTES, dispatch
+from .api import dispatch, request_limit
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -43,7 +43,7 @@ class Handler(BaseHTTPRequestHandler):
                 or not lengths[0].isascii() or not lengths[0].isdigit() or len(lengths[0]) > 10):
             return self.reply(400, {"error": "Invalid request length"})
         length = int(lengths[0])
-        if length > MAX_BYTES:
+        if length > request_limit(self.path):
             return self.reject_body(413, "Request too large", length)
         if self.command == "POST" and self.headers.get_content_type() != "application/json":
             return self.reject_body(415, "Expected application/json", length)

@@ -1,0 +1,54 @@
+[
+  {
+    "id": "R1",
+    "synthetic": true,
+    "timestamp": "2026-12-18T20:00",
+    "lat": 28.6444,
+    "lon": 77.216,
+    "size": 4,
+    "description": "Group with a blue sheet waiting by the arch",
+    "landmark": "Junction arch",
+    "needs_access": false,
+    "status": "verified",
+    "incident": "I1"
+  },
+  {
+    "id": "R2",
+    "synthetic": true,
+    "timestamp": "2026-12-18T20:08",
+    "lat": 28.64465,
+    "lon": 77.21582,
+    "size": 4,
+    "description": "Arch ke paas blue sheet wale log shelter maang rahe hain",
+    "landmark": "Junction arch",
+    "needs_access": null,
+    "status": "pending",
+    "incident": null
+  },
+  {
+    "id": "R3",
+    "synthetic": true,
+    "timestamp": "2026-12-18T20:05",
+    "lat": 28.64345,
+    "lon": 77.21665,
+    "size": 3,
+    "description": "Separate group by the tea cart with red bags",
+    "landmark": "Junction arch",
+    "needs_access": true,
+    "status": "verified",
+    "incident": "I2"
+  },
+  {
+    "id": "R4",
+    "synthetic": true,
+    "timestamp": "2026-12-18T20:13",
+    "lat": 28.64428,
+    "lon": 77.21586,
+    "size": 5,
+    "description": "नीली चादर वाला समूह मेहराब के पास है",
+    "landmark": "Junction arch",
+    "needs_access": true,
+    "status": "pending",
+    "incident": null
+  }
+]

@@ -21,6 +21,7 @@ if (-not (Test-Path .\.venv\Scripts\python.exe)) { py -3.13 -m venv .venv }
 .\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
 .\.venv\Scripts\python.exe -m pip check
 .\.venv\Scripts\python.exe -m pytest -q
+node --test tests/report-state.mjs
 Set-Location frontend
 npm.cmd ci
 npm.cmd run lint
@@ -60,15 +61,32 @@ Available beds equal capacity less existing occupancy, reservations and safety b
 
 Each solver stage has a one-second budget. Only proven maximum coverage enables the distance stage. If a stage times out, the best independently validated plan so far is retained, including an eligible greedy fallback. Status is reported for each stage. Bed analysis runs sequentially under a shared three-second solver budget. A trial can also retain the original plan because increasing capacity keeps it feasible. If a proof is missing, the comparison shows the best known outcomes without a proven recommendation. Rendering, validation and fallback work can add time outside the solver budget.
 
+### Review duplicate reports
+
+Choose **Duplicate reports**. The [fictional observations](data/reports.json) are independent of the training generator. Their reported sizes sum to 16. Two already verified incidents account for seven people. Pending and deferred reports remain in the queue without adding demand.
+
+1. Select R2. Compare the observations and evidence in the review panel. R1 and R2 describe one group. R3 is a different nearby group that the model also flags.
+2. Under **Coordinator decision**, link R2 to I1. Resolve its size as four and step-free access as No. Defer R4 while its conflicting size and access requirement remain uncertain. Run **Optimize**. All seven verified people fit.
+3. To simulate a counting error, reset the preset, select R2 and **Keep separate** with four people and step-free access No. Optimize again. Demand rises to 11 and the intact-group constraint leaves three people unassigned, including the genuinely distinct group.
+4. Reset to restore the demo. In any scenario, open **Reports** and use **+ Fictional report** to enter an observation. Use only fictional text and locations. Never enter personal information.
+
+The review score only prioritizes candidates. Linking keeps the source reports and requires an explicit verified size and access choice. Existing scenario groups also count as verified incidents. Approved changes to verified demand invalidate allocation results. Review history is local to the current tab and is discarded on reset, refresh or scenario switch.
+
+See [ML evaluation and reproduction](docs/ml-evaluation.md) for the validation thresholds, held-out performance, failure cases and offline training command. The local API uses the supplied JSON model without retraining.
+
 ## Local API
 
-The stateless demo accepts JSON bodies up to 8 KiB. The HTTP adapter is separate from the optimizer.
+The stateless demo accepts JSON bodies up to 8 KiB for allocation and 24 KiB for report POSTs. A 15-report snapshot with full-length Devanagari text and landmarks measured 12,885 bytes in compact UTF-8 JSON. Report queues allow 15 reports, with at most 14 comparisons per request. Descriptions are limited to 160 characters and landmarks to 48.
 
 | Method | Path | Input |
 | --- | --- | --- |
 | GET | /api/health | None |
 | GET | /api/scenario | Original scenario |
 | GET | /api/presets | Four synthetic scenarios |
+| GET | /api/reports/demo | Two verified incidents and four synthetic observations |
+| POST | /api/reports/add | Snapshot, reports and a pending report to save and analyze |
+| POST | /api/reports/analyze | Snapshot, reports and unresolved report ID |
+| POST | /api/reports/review | Snapshot, reports, report ID and explicit decision |
 | POST | /api/scenario | Validate a snapshot and recalculate distances and confirmed totals |
 | POST | /api/confirm | Snapshot and complete `assignments` |
 | POST | /api/close | Snapshot, `shelter` ID and optional previous `assignments` |
@@ -79,7 +97,9 @@ The stateless demo accepts JSON bodies up to 8 KiB. The HTTP adapter is separate
 
 The frontend sends `scenario` with each POST. Include only `groups` in arrival order, `shelters`, and `confirmed` (a list of group and shelter ID pairs). Exclude computed distances and totals. The examples without `scenario` default to the original fixture. Use a complete assignment list for comparisons and confirmations, with JSON `null` for an unassigned group. The server validates constraints and recomputes totals from the submitted records. No shared state or identity is stored.
 
-Snapshots allow up to 64 groups and 32 shelters, subject to the 8 KiB request limit including assignments. Counts are integers up to 10,000. A shelter at that maximum cannot receive a simulated bed. IDs are unique across records. Coordinates are latitude and longitude in degrees, converted to longitude first for MapLibre.
+Report POSTs require `scenario` and `reports`. Add uses `report`, analyze uses `id`, and review uses `id` and `decision`. A decision is either `{"action":"defer"}` or an explicit resolution such as `{"action":"link","incident":"I1","size":4,"needs_access":false}`. Use `separate` with a new incident ID to verify a distinct group.
+
+Snapshots allow up to 64 groups and 32 shelters, subject to the applicable request limit including assignments. Counts are integers up to 10,000. A shelter at that maximum cannot receive a simulated bed. IDs are unique across records. Coordinates are latitude and longitude in degrees, converted to longitude first for MapLibre.
 
 ## Dependencies and credits
 

@@ -10,6 +10,11 @@ import {
 import { available, destination, fmt, remaining, request, signed, snapshot } from './api'
 import type { Scenario, Result, Comparison } from './api'
 import AllocationMap from './AllocationMap'
+import { NewReport, ReportQueue, ReviewPanel } from './Reports'
+import { reviewedState } from './reportState'
+import type { Report, ReviewResponse, Analysis } from './reportState'
+
+const DEMO_NAME = 'Duplicate reports'
 
 function Header({ reset, busy }: { reset: () => void; busy: boolean }) {
   return <header>
@@ -165,6 +170,12 @@ function Results({ data, result, busy, run, editing }: {
 
 export default function App() {
   const [presets, setPresets] = useState<Record<string, Scenario>>({})
+  const [originalReports, setOriginalReports] = useState<Report[]>([])
+  const [reports, setReports] = useState<Report[]>([])
+  const [reviewing, setReviewing] = useState(false)
+  const [creating, setCreating] = useState(false)
+  const [rid, setRid] = useState('')
+  const [matches, setMatches] = useState<Analysis>()
   const [name, setName] = useState('')
   const [data, setData] = useState<Scenario>()
   const [result, setResult] = useState<Result>()
@@ -182,11 +193,15 @@ export default function App() {
 
   useEffect(() => {
     const controller = new AbortController()
-    request<Record<string, Scenario>>('presets', undefined, AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]))
-      .then(items => {
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(8000)])
+    Promise.all([
+      request<Record<string, Scenario>>('presets', undefined, signal),
+      request<Pick<ReviewResponse, 'scenario' | 'reports'>>('reports/demo', undefined, signal),
+    ]).then(([items, demo]) => {
         if (controller.signal.aborted) return
         const [key, first] = Object.entries(items)[0]
-        setPresets(items)
+        setPresets({...items, [DEMO_NAME]: demo.scenario})
+        setOriginalReports(demo.reports)
         setName(key)
         setSelected(first.groups[0]?.id ?? '')
         setData(first)
@@ -197,6 +212,10 @@ export default function App() {
   }, [revision])
 
   function dismiss() {
+    setReviewing(false)
+    setCreating(false)
+    setRid('')
+    setMatches(undefined)
     setComparison(undefined)
     setAnalysis(undefined)
     setReport(undefined)
@@ -223,6 +242,8 @@ export default function App() {
     }
     setName(key)
     install(presets[key])
+    setReports(key === DEMO_NAME ? originalReports : [])
+    setReviewing(key === DEMO_NAME)
   }
 
   // Navigation can supersede an in-flight calculation. Only its own generation may publish.
@@ -241,7 +262,7 @@ export default function App() {
     }
   }
   function select(id: string) {
-    if (busy || edit) return
+    if (busy || edit || reviewing) return
     dismiss()
     setSelected(id)
   }
@@ -257,8 +278,41 @@ export default function App() {
   const view = { data, result, selected, select }
 
   function save(next: Snapshot, id: string) {
+    if (reports.some(r => r.incident && !next.groups.some(g => g.id === r.incident))) {
+      setError('This incident has source reports. Keep it to preserve their review history.')
+      return
+    }
     execute<Scenario>('scenario', {scenario: next}, value => install(value, id))
   }
+  function reportAction(action: string, fields: object) {
+    execute<ReviewResponse>('reports/' + action, {reports, ...fields}, response => {
+      const next = reviewedState(current, result, response)
+      setReports(next.reports)
+      setData(next.data)
+      setResult(next.result)
+      setComparison(undefined)
+      setAnalysis(undefined)
+      setReport(undefined)
+      setCreating(false)
+      setCoords(undefined)
+      setPicking(false)
+      setRid(response.id ?? rid)
+      setMatches(response.analysis)
+      if (next.data.groups.length && !selected) setSelected(next.data.groups[0].id)
+    })
+  }
+
+  function inspect(r: Report) {
+    setError('')
+    setCreating(false)
+    setPicking(false)
+    setCoords(undefined)
+    setMatches(undefined)
+    setRid(r.id)
+    if (r.incident) setSelected(r.incident)
+    else reportAction('analyze', {id: r.id})
+  }
+
   function run(action: string) {
     dismiss()
     execute<Result>(action, {}, value => setResult(value))
@@ -281,13 +335,16 @@ export default function App() {
   }
   const canConfirm = result?.coverage_status && assignments?.some(([id, sid]) =>
     sid && !destination(data.locked, id))
-  const disabled = !!busy || !!edit
+  const disabled = !!busy || !!edit || reviewing
   return <div className="workspace">
     <Header reset={() => restore(name)} busy={false}/>
     <nav className="tools" aria-label="Simulation tools">
       <select aria-label="Scenario" value={name} onChange={e => restore(e.target.value)}>
         {Object.keys(presets).map(key => <option key={key}>{key}</option>)}
       </select>
+      <button className="tool" disabled={!!busy || !!edit} onClick={() => {dismiss(); setReviewing(!reviewing)}}>
+        {reviewing ? 'Back to allocation' : 'Reports · ' + reports.filter(r => !r.incident).length + ' pending'}
+      </button>
       <button className="tool" disabled={disabled} onClick={() => {dismiss(); setEdit({kind:'group'})}}>+ Group</button>
       <button className="tool" disabled={disabled} onClick={() => {dismiss(); setEdit({kind:'shelter'})}}>+ Shelter</button>
       <button className="tool" disabled={disabled} onClick={() => {
@@ -302,10 +359,17 @@ export default function App() {
     </nav>
     {error && <div className="banner error" role="alert"><CircleAlert size={17}/>{error}</div>}
     <main>
-      <Queue {...view}/>
+      {reviewing ? <ReportQueue data={data} reports={reports} selected={rid} inspect={inspect}
+        busy={!!busy || creating} create={() => { setCreating(true); setError(''); setRid(''); setMatches(undefined) }}/>
+        : <Queue {...view}/>}
       <AllocationMap {...view} key={name} plan={result?.plan}
         picking={picking} pick={value => { setCoords(value); setPicking(false) }}/>
-      {edit ? <Editor data={data} edit={edit} save={save} cancel={dismiss} busy={!!busy}
+      {creating ? <NewReport coords={coords} picking={picking} pick={() => setPicking(!picking)}
+        add={item => reportAction('add', {report: item})} busy={!!busy}
+        cancel={() => {dismiss(); setReviewing(true)}}/> :
+        reviewing ? <ReviewPanel data={data} reports={reports} selected={rid} analysis={matches}
+          busy={!!busy} decide={decision => reportAction('review', {id: rid, decision})}/> :
+        edit ? <Editor data={data} edit={edit} save={save} cancel={dismiss} busy={!!busy}
         picking={picking} pick={() => setPicking(!picking)} coords={coords}/> :
         analysis ? <BedAnalysis analysis={analysis} apply={apply} dismiss={dismiss} busy={!!busy}/> :
         report && result ? <Closure report={report} result={result} dismiss={dismiss}/> :
@@ -313,7 +377,8 @@ export default function App() {
           why={shelter => execute<Comparison>('counterfactual', {group: selected, shelter, assignments}, setComparison)}/>}
     </main>
     <div className={'banner summary ' + (result?.plan.unassigned ? 'warning' : 'success')} role="status">
-      {base && result ? <>
+      {reviewing ? 'Simulation · Map and allocation totals show verified incidents only. Review scores never change demand.' :
+        base && result ? <>
         <BedSingle size={18}/>vs Nearest First ({base.accommodated} placed · {fmt(base.person_metres)} person-m)
         <b>{signed(result.plan.accommodated - base.accommodated)} people</b>
         <b>{signed(result.plan.person_metres - base.person_metres)} person-m</b>
@@ -322,6 +387,6 @@ export default function App() {
         result ? 'Review proposed placements before confirming.' :
         'Arrival order follows the list. Edit a group to change its position.'}
     </div>
-    <Results data={data} result={result} busy={busy} run={run} editing={!!edit}/>
+    <Results data={data} result={result} busy={busy} run={run} editing={!!edit || creating}/>
   </div>
 }

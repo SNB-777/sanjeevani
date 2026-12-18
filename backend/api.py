@@ -5,6 +5,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
+from . import report_api
 from .allocation import Plan, counterfactual, greedy, optimize, validate
 from .scenario import Scenario, metres, parse_scenario
 from .simulation import close, confirm, confirmed_plan, marginal, presets
@@ -12,6 +13,10 @@ from .simulation import close, confirm, confirmed_plan, marginal, presets
 DEMO = parse_scenario(json.loads((Path(__file__).parents[1] / "data/delhi.json").read_text(encoding="utf-8")))
 PRESETS = presets(DEMO)
 MAX_BYTES = 8192
+
+
+def request_limit(path: str) -> int:
+    return 24576 if path in report_api.ROUTES else MAX_BYTES
 
 
 def snapshot(case: Scenario) -> dict:
@@ -31,6 +36,10 @@ def read_plan(case: Scenario, rows: Any) -> Plan:
 
 
 def calculate(path: str, payload: dict) -> dict:
+    if path in report_api.ROUTES:
+        case = parse_scenario(payload.pop("scenario", None))
+        updated, response = report_api.operate(path, case, payload)
+        return {**response, "scenario": snapshot(updated)}
     case = parse_scenario(payload.pop("scenario")) if "scenario" in payload else DEMO
     if path == "/api/counterfactual" and set(payload) == {"group", "shelter", "assignments"}:
         gid, sid = payload["group"], payload["shelter"]
@@ -58,18 +67,21 @@ def calculate(path: str, payload: dict) -> dict:
 
 
 def dispatch(method: str, path: str, body: bytes) -> tuple[int, dict[str, Any]]:
-    if len(body) > MAX_BYTES:
+    if len(body) > request_limit(path):
         return 413, {"error": "Request too large"}
     if method == "GET":
         if path == "/api/health":
             return 200, {"status": "ok"}
         if path == "/api/scenario":
             return 200, snapshot(DEMO)
+        if path == "/api/reports/demo":
+            case, reports = report_api.demo(DEMO)
+            return 200, {"scenario": snapshot(case), "reports": reports}
         if path == "/api/presets":
             return 200, {name: snapshot(case) for name, case in PRESETS.items()}
     if method != "POST" or path not in (
         "/api/scenario", "/api/greedy", "/api/optimize", "/api/counterfactual",
-        "/api/close", "/api/confirm", "/api/marginal",
+        "/api/close", "/api/confirm", "/api/marginal", *report_api.ROUTES,
     ):
         return 404, {"error": "Unknown endpoint"}
     try:
