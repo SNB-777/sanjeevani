@@ -51,3 +51,27 @@ def test_workflow(api):
 ])
 def test_errors(api, path, body, status):
     assert api(path, body, status)["error"]
+
+
+def test_dynamic_http(api):
+    presets = api("presets")
+    assert len(presets) == 4
+
+    def snapshot(data):
+        return {k: data[k] for k in ("groups", "shelters", "confirmed")}
+
+    case = snapshot(presets["Sudden shelter closure"])
+    plan = api("optimize", {"scenario": case})["plan"]
+    body = {"scenario": case, "assignments": plan["assignments"]}
+    locked = snapshot(api("confirm", body))
+    assert len(locked["confirmed"]) == 3
+    recovery = api("close", {"scenario": locked, "shelter": "A"})
+    assert recovery["report"]["people"] == 5
+    assert recovery["scenario"]["confirmed"] == [["G1", "B"]]
+    assert recovery["result"]["plan"]["accommodated"] == 9
+    assert api("marginal", {"scenario": snapshot(presets["One bed short"])})["leaders"] == ["A"]
+    locked["shelters"][0]["capacity"] = 4
+    assert "Review" in api("scenario", {"scenario": locked}, 400)["error"]
+    body["assignments"][0][1] = "A"
+    assert api("confirm", body, 400)["error"]
+    assert api("optimize", {"scenario": case, "objective": 999}, 400)["error"]

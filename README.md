@@ -10,7 +10,7 @@ This fictional example illustrates why the order of decisions matters. Other arr
 
 ## Project status
 
-The local coordinator simulation for AWS Winter Hacks 2026 compares two allocation methods on a fictional Delhi scenario. There are no live shelter records or approved placements.
+The local coordinator simulation for AWS Winter Hacks 2026 compares whole-group allocation methods, tests the value of an extra bed, and replans after a fictional shelter closes. All records and confirmations are synthetic and local to the current tab.
 
 ## Local setup
 
@@ -44,12 +44,21 @@ Open the URL printed by Vite (normally http://127.0.0.1:5173/). Vite proxies /ap
 
 ## Try the simulation
 
-1. Inspect a group or shelter on the map or in the list. All records come from [the synthetic fixture](data/delhi.json), read once at API startup.
+1. Start with **Nine beds, nine people**. Inspect a group or shelter on the map or in the list. The [original synthetic fixture](data/delhi.json) and [preset definitions](backend/simulation.py) are loaded at API startup.
 2. Run **Nearest First**. Groups arrive in file order, breaking equal distance ties by shelter ID. In this order, 7 people fit and G3 needs review. Four of the six possible orders fit everyone.
 3. Run **Optimize**. CP-SAT proves that 9 people fit and then minimizes person-distance at that coverage. Each distance is a Haversine estimate rounded to metres (Earth radius 6,371 km) before multiplying by group size. The totals are 10,709 person-metres for the supplied greedy order and 9,097 for the optimum.
-4. Select G1 and click **Why this shelter?** to force the other compatible shelter and solve again. Requiring Shelter A lowers the maximum to 7. The displayed plan stays unchanged. **Reset** reloads the original scenario.
+4. Select G1 and click **Why this shelter?** to force the other compatible shelter and solve again. Requiring Shelter A lowers the maximum to 7. The displayed plan stays unchanged. **Reset** restores the selected preset. Switching presets or refreshing the page discards local changes.
 
-Each solver stage has a one-second budget. Only proven maximum coverage enables the distance stage. If a stage times out, the best independently validated plan so far is retained, including an eligible greedy fallback. Status is reported for each stage.
+### Edit and compare
+
+- Use **+ Group** or **+ Shelter** to add a fictional record. Select a record to edit its fields. Pick coordinates from the basemap or enter latitude and longitude. Change arrival order by editing a group's position. Use the fit control for points added outside the current map view.
+- Choose **One bed short** and run **Where would one more bed help?**. Each option adds one bed independently to a single open shelter. The baseline places 7 people. A and B can each place 9 with an extra bed, at 9,097 and 16,179 person-metres respectively. **Apply simulation** changes only the selected shelter in the local scenario. Run **Optimize** to generate a new proposal.
+- Choose **Accessibility constraint**. Only A has step-free access. G2 and G3 need it. Compare the arrival-order baseline with the optimized plan.
+- Choose **Sudden shelter closure**, run **Optimize**, then **Confirm placements**. Select A and click **Close shelter**. G1 stays confirmed at B. The revised plan proposes moving G2 and G3 to C. Review the changes before confirming. Select the closed shelter to reopen it.
+
+Available beds equal capacity less existing occupancy, reservations and safety buffer, or zero when closed. Inconsistent counts are rejected. Confirmations constrain placements and consume capacity only once. Enter occupancy excluding the simulation groups. An edit conflicting with a confirmation is rejected for review. **Release all** explicitly removes the scenario's placement constraints. Saved edits clear old proposals and explanations.
+
+Each solver stage has a one-second budget. Only proven maximum coverage enables the distance stage. If a stage times out, the best independently validated plan so far is retained, including an eligible greedy fallback. Status is reported for each stage. Bed analysis runs sequentially under a shared three-second solver budget. A trial can also retain the original plan because increasing capacity keeps it feasible. If a proof is missing, the comparison shows the best known outcomes without a proven recommendation. Rendering, validation and fallback work can add time outside the solver budget.
 
 ## Local API
 
@@ -58,12 +67,19 @@ The stateless demo accepts JSON bodies up to 8 KiB. The HTTP adapter is separate
 | Method | Path | Input |
 | --- | --- | --- |
 | GET | /api/health | None |
-| GET | /api/scenario | None |
+| GET | /api/scenario | Original scenario |
+| GET | /api/presets | Four synthetic scenarios |
+| POST | /api/scenario | Validate a snapshot and recalculate distances and confirmed totals |
+| POST | /api/confirm | Snapshot and complete `assignments` |
+| POST | /api/close | Snapshot, `shelter` ID and optional previous `assignments` |
+| POST | /api/marginal | Snapshot for the one-bed analysis |
 | POST | /api/greedy | `{}` |
 | POST | /api/optimize | `{}` |
 | POST | /api/counterfactual | `{"group":"G1","shelter":"A","assignments":[["G1","B"],["G2","A"],["G3","A"]]}` |
 
-Use the current plan's complete assignments for a comparison. An unassigned shelter is JSON `null`. Restart the API and reset the page after changing the fixture.
+The frontend sends `scenario` with each POST. Include only `groups` in arrival order, `shelters`, and `confirmed` (a list of group and shelter ID pairs). Exclude computed distances and totals. The examples without `scenario` default to the original fixture. Use a complete assignment list for comparisons and confirmations, with JSON `null` for an unassigned group. The server validates constraints and recomputes totals from the submitted records. No shared state or identity is stored.
+
+Snapshots allow up to 64 groups and 32 shelters, subject to the 8 KiB request limit including assignments. Counts are integers up to 10,000. A shelter at that maximum cannot receive a simulated bed. IDs are unique across records. Coordinates are latitude and longitude in degrees, converted to longitude first for MapLibre.
 
 ## Dependencies and credits
 

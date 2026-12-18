@@ -1,10 +1,12 @@
 export type Point = { id: string; synthetic: true; lat: number; lon: number }
-export type Group = Point & { size: number; needs_access: boolean }
+export type Group = Point & { label: string; size: number; needs_access: boolean }
 export type Shelter = Point & {
-  capacity: number; occupied: number; reserved: number; buffer: number
+  name: string; capacity: number; occupied: number; reserved: number; buffer: number
   open: boolean; accessible: boolean
 }
 export type Scenario = {
+  confirmed: [string, string][]
+  locked: Plan
   groups: Group[]
   shelters: Shelter[]
   distances: Record<string, Record<string, number>>
@@ -34,10 +36,10 @@ export const signed = (n: number) => (n > 0 ? '+' : '') + fmt(n)
 export const destination = (plan: Plan | undefined, id: string) =>
   plan?.assignments.find(([group]) => group === id)?.[1]
 export const available = (s: Shelter) =>
-  s.open ? s.capacity - s.occupied - s.reserved - s.buffer : 0
+  s.open ? Math.max(0, s.capacity - s.occupied - s.reserved - s.buffer) : 0
 export function remaining(data: Scenario, plan: Plan | undefined, s: Shelter) {
   return available(s) - data.groups.reduce((n, g) =>
-    n + (destination(plan, g.id) === s.id ? g.size : 0), 0)
+    n + (destination(plan ?? data.locked, g.id) === s.id ? g.size : 0), 0)
 }
 
 export async function request<T>(endpoint: string, body?: object, signal?: AbortSignal): Promise<T> {
@@ -51,4 +53,21 @@ export async function request<T>(endpoint: string, body?: object, signal?: Abort
   const data = await response.json()
   if (!response.ok) throw new Error(data.error || 'Request failed. Please retry.')
   return data
+}
+
+export type Snapshot = Pick<Scenario, 'groups' | 'shelters' | 'confirmed'>
+export function snapshot({groups, shelters, confirmed}: Scenario): Snapshot {
+  return { groups, shelters, confirmed }
+}
+
+export type Marginal = {
+  baseline: Result; message: string; leaders: string[]; proven: boolean
+  options: (Result & { id: string; name: string; gain: number; added: number; distance_delta: number })[]
+}
+export type Recovery = {
+  scenario: Scenario; result: Result
+  report: {
+    before: Plan; shelter: string; lost: number; affected: string[]; people: number
+    preserved: [string, string][]; reassigned: [string, string][]
+  }
 }

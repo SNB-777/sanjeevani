@@ -3,6 +3,7 @@
 from collections import Counter
 from dataclasses import dataclass
 from typing import Iterable
+from time import monotonic
 
 from ortools.sat.python import cp_model
 
@@ -58,6 +59,8 @@ def validate(case: Scenario, rows: Iterable[Assignment], source: str, force: For
         distance += group.size * metres(group, shelter)
     if seen != groups.keys() or (force is not None and force not in raw):
         raise ValueError("Missing group or forced placement")
+    if not set(case.confirmed).issubset(raw):
+        raise ValueError("Confirmed placement changed")
     return Plan(raw, people, pending, distance, source)
 
 
@@ -65,15 +68,20 @@ def greedy(case: Scenario, force: Force | None = None) -> Plan:
     remaining = {s.id: s.available for s in case.shelters}
     rows: list[Assignment] = []
     # Reserve a required placement first, even for a later arrival.
-    if force is not None:
-        group = next((g for g in case.groups if g.id == force[0]), None)
-        shelter = next((s for s in case.shelters if s.id == force[1]), None)
-        if not group or not shelter or not shelter.accepts(group):
-            raise ValueError("Unknown or incompatible forced placement")
-        remaining[shelter.id] -= group.size
+    fixed = dict(case.confirmed)
+    if force:
+        if force[0] in fixed and fixed[force[0]] != force[1]:
+            raise ValueError("Cannot move a confirmed group")
+        fixed[force[0]] = force[1]
+    for gid, sid in fixed.items():
+        group = next((g for g in case.groups if g.id == gid), None)
+        shelter = next((s for s in case.shelters if s.id == sid), None)
+        if not group or not shelter or not shelter.accepts(group) or remaining[sid] < group.size:
+            raise ValueError("Placement conflicts with access, capacity or confirmations")
+        remaining[sid] -= group.size
     for group in case.groups:
-        if force and group.id == force[0]:
-            rows.append(force)
+        if group.id in fixed:
+            rows.append((group.id, fixed[group.id]))
             continue
         choices = (s for s in case.shelters if s.accepts(group) and remaining[s.id] >= group.size)
         closest = min(choices, key=lambda s: (metres(group, s), s.id), default=None)
@@ -83,10 +91,16 @@ def greedy(case: Scenario, force: Force | None = None) -> Plan:
     return validate(case, rows, "Nearest First", force)
 
 
-def optimize(case: Scenario, force: Force | None = None, *, seconds_per_stage: float = 1.0) -> Result:
+def optimize(case: Scenario, force: Force | None = None, *, seconds_per_stage: float = 1.0,
+             deadline: float | None = None, incumbent: Plan | None = None) -> Result:
     if not 0 <= seconds_per_stage <= 2:
         raise ValueError("Invalid stage budget")
     best = greedy(case, force)
+    if incumbent:
+        previous = validate(case, incumbent.assignments, "Baseline", force)
+        best = max(best, previous, key=lambda plan: plan.score)
+    if deadline is not None and monotonic() >= deadline:
+        return Result(best, "NOT_RUN", "NOT_RUN")
     model = cp_model.CpModel()
     variables: dict[Assignment, cp_model.IntVar] = {}
     coverage, distance = [], []
@@ -105,6 +119,8 @@ def optimize(case: Scenario, force: Force | None = None, *, seconds_per_stage: f
     for shelter in case.shelters:
         model.add(sum(g.size * variables[g.id, shelter.id] for g in case.groups
                       if (g.id, shelter.id) in variables) <= shelter.available)
+    for placement in case.confirmed:
+        model.add(variables[placement] == 1)
     if force:
         model.add(variables[force] == 1)
 
@@ -114,6 +130,11 @@ def optimize(case: Scenario, force: Force | None = None, *, seconds_per_stage: f
     solver.parameters.max_time_in_seconds = seconds_per_stage
 
     def run(incumbent: Plan) -> tuple[str, Plan]:
+        if deadline is not None:
+            left = deadline - monotonic()
+            if left <= 0:
+                return "NOT_RUN", incumbent
+            solver.parameters.max_time_in_seconds = min(seconds_per_stage, left)
         status = solver.solve(model)
         if status not in (cp_model.FEASIBLE, cp_model.OPTIMAL):
             return status.name, incumbent
@@ -146,5 +167,6 @@ def counterfactual(case: Scenario, force: Force, current: Plan) -> dict:
         summary = f"Keeping the same coverage requires at least {cost:,} extra person-metres."
     else:
         summary = f"The alternative found changes coverage by {delta:+d} and person-metres by {cost:+,d}."
+    name = next(s.name for s in case.shelters if s.id == force[1])
     return {"alternative": alternative, "people_delta": delta, "distance_delta": cost,
-            "explanation": f"With {force[0]} at Shelter {force[1]}, {after.accommodated} people fit. {summary}"}
+            "explanation": f"With {force[0]} at {name}, {after.accommodated} people fit. {summary}"}

@@ -18,6 +18,7 @@ class Location:
 class Group(Location):
     size: int
     needs_access: bool
+    label: str = ""
 
 
 @dataclass(frozen=True)
@@ -28,10 +29,11 @@ class Shelter(Location):
     buffer: int
     open: bool
     accessible: bool
+    name: str = ""
 
     @property
     def available(self) -> int:
-        return self.capacity - self.occupied - self.reserved - self.buffer
+        return max(0, self.capacity - self.occupied - self.reserved - self.buffer) if self.open else 0
 
     def accepts(self, group: Group) -> bool:
         return self.open and (self.accessible or not group.needs_access) and self.available >= group.size
@@ -41,10 +43,27 @@ class Shelter(Location):
 class Scenario:
     groups: tuple[Group, ...]
     shelters: tuple[Shelter, ...]
+    confirmed: tuple[tuple[str, str], ...] = ()
+
+
+def check_confirmations(case: Scenario) -> None:
+    groups = {g.id: g for g in case.groups}
+    shelters = {s.id: s for s in case.shelters}
+    seen = set()
+    used = {s.id: 0 for s in case.shelters}
+    for gid, sid in case.confirmed:
+        if gid not in groups or sid not in shelters or gid in seen:
+            raise ValueError("Review missing or duplicate confirmed group or shelter")
+        seen.add(gid)
+        g, s = groups[gid], shelters[sid]
+        used[sid] += g.size
+        if not s.accepts(g) or used[sid] > s.available:
+            raise ValueError(f"Review confirmed placements at {sid}. Check access and capacity "
+                             "or explicitly release confirmations before editing.")
 
 
 def parse_scenario(data: Any) -> Scenario:
-    if not isinstance(data, dict) or set(data) != {"groups", "shelters"}:
+    if not isinstance(data, dict) or set(data) - {"confirmed"} != {"groups", "shelters"}:
         raise ValueError("Expected groups and shelters")
     seen = set()
     for key, cls, limit in [("groups", Group, 64), ("shelters", Shelter, 32)]:
@@ -52,8 +71,9 @@ def parse_scenario(data: Any) -> Scenario:
         if not isinstance(rows, list) or len(rows) > limit:
             raise ValueError(f"Expected at most {limit} {key}")
         expected = {field.name for field in fields(cls)}
+        description = "name" if cls is Shelter else "label"
         for row in rows:
-            if not isinstance(row, dict) or row.keys() != expected:
+            if not isinstance(row, dict) or row.keys() | {description} != expected:
                 raise ValueError(f"Invalid fields in {key}")
             name = row["id"]
             if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,24}", name) or name in seen:
@@ -66,15 +86,32 @@ def parse_scenario(data: Any) -> Scenario:
                 if type(number) not in (int, float) or not -bound <= number <= bound:
                     raise ValueError(f"Invalid {field}")
             for field, kind in cls.__annotations__.items():
+                if kind is str:
+                    text = row.get(field, "")
+                    if not isinstance(text, str) or len(text) > 60 or not all(c.isprintable() for c in text):
+                        raise ValueError(f"Invalid {field}")
+                    if field == "name" and field in row and not text.strip():
+                        raise ValueError("Provide a shelter name")
+                    continue
                 value = row[field]
                 minimum = 1 if field == "size" else 0
                 if type(value) is not kind or (kind is int and not minimum <= value <= 10000):
                     raise ValueError(f"Invalid {field}")
-    scenario = Scenario(tuple(Group(**g) for g in data["groups"]),
-                        tuple(Shelter(**s) for s in data["shelters"]))
+    locks = data.get("confirmed", [])
+    if not isinstance(locks, list) or not all(
+        isinstance(pair, list) and len(pair) == 2 and all(isinstance(v, str) for v in pair)
+        for pair in locks
+    ):
+        raise ValueError("Invalid confirmations")
+    scenario = Scenario(
+        tuple(Group(**g) for g in data["groups"]),
+        tuple(Shelter(**{"name": "Shelter " + s["id"], **s}) for s in data["shelters"]),
+        tuple((gid, sid) for gid, sid in locks),
+    )
     for shelter in scenario.shelters:
-        if shelter.available < 0:
+        if shelter.occupied + shelter.reserved + shelter.buffer > shelter.capacity:
             raise ValueError(f"Review inconsistent capacity counts for {shelter.id}")
+    check_confirmations(scenario)
     return scenario
 
 

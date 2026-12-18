@@ -1,11 +1,14 @@
-import { useEffect, useState } from 'react'
-import { motion } from 'motion/react'
+import { useEffect, useRef, useState } from 'react'
+import Editor from './Editor'
+import type { Edit, Coordinates } from './Editor'
+import { Proof, Closure, BedAnalysis } from './Analysis'
+import type { Snapshot, Marginal, Recovery } from './api'
 import {
   ArrowRight, BedSingle, Check, CircleAlert, CircleHelp, House, LoaderCircle,
   MapPin, MoveRight, RotateCcw, Route, Snowflake, UsersRound, Workflow,
 } from 'lucide-react'
-import { available, destination, fmt, remaining, request, signed } from './api'
-import type { Scenario, Plan, Result, Comparison } from './api'
+import { available, destination, fmt, remaining, request, signed, snapshot } from './api'
+import type { Scenario, Result, Comparison } from './api'
 import AllocationMap from './AllocationMap'
 
 function Header({ reset, busy }: { reset: () => void; busy: boolean }) {
@@ -35,14 +38,15 @@ function Queue({ data, result, selected, select }: View) {
     <p className="sub">In arrival order</p>
     {!data.groups.length && <p>No incoming groups.</p>}
     {data.groups.map(g => {
-      const sid = destination(plan, g.id)
+      const fixed = destination(data.locked, g.id)
+      const sid = fixed ?? destination(plan, g.id)
       const changed = result?.baseline && destination(result.baseline, g.id) !== sid
       return <button key={g.id} aria-pressed={selected === g.id} onClick={() => select(g.id)}
         className={'item ' + (sid === null ? 'critical' : '')}>
         <span className="token">{g.id}</span>
-        <span className="grow"><b>{g.size} people</b>
+        <span className="grow"><b>{g.label && g.label + ' · '}{g.size} {g.size === 1 ? 'person' : 'people'}</b>
           {sid === null ? <small className="red"><CircleAlert/>Unassigned · Review</small>
-            : sid ? <small className="green"><Check/>Shelter {sid}</small>
+            : sid ? <small className="green"><Check/>{fixed ? 'Confirmed' : 'Proposed'} · {sid}</small>
             : <small><i/>Pending</small>}
         </span>
         {changed && <span className="change">Changed</span>}
@@ -55,7 +59,7 @@ function Queue({ data, result, selected, select }: View) {
       const free = remaining(data, plan, s)
       return <button key={s.id} aria-pressed={selected === s.id} onClick={() => select(s.id)} className="item">
         <span className="token house"><House size={19}/></span>
-        <span className="grow"><b className="flex items-center justify-between">Shelter {s.id}
+        <span className="grow"><b className="flex items-center justify-between">{s.name}
           <span className="beds">{s.open ? free + ' / ' + available(s) : 'Closed'}</span></b>
           <span className="track"><span style={{ width: free / (available(s) || 1) * 100 + '%' }}/></span>
         </span>
@@ -64,37 +68,41 @@ function Queue({ data, result, selected, select }: View) {
   </aside>
 }
 
-function Proof({ result }: { result: Result }) {
-  return <span className="proof">Coverage {result.coverage_status} · Distance {result.distance_status}</span>
-}
-
-function Inspector({ data, result, selected, select, comparison, why, busy }: View & {
+function Inspector({ data, result, selected, select, comparison, why, busy, edit, toggle }: View & {
+  edit: (e: Edit) => void; toggle: () => void
   comparison?: Comparison; why: (id: string) => void; busy: boolean
 }) {
   const group = data.groups.find(g => g.id === selected)
   const shelter = data.shelters.find(s => s.id === selected)
   const point = group ?? shelter
   const plan = result?.plan
-  const sid = destination(plan, selected)
-  const other = group && data.shelters.find(s => s.id !== sid && available(s) >= group.size &&
+  const fixed = destination(data.locked, selected)
+  const sid = fixed ?? destination(plan, selected)
+  const other = group && !fixed && data.shelters.find(s => s.id !== sid && remaining(data, data.locked, s) >= group.size &&
     (!group.needs_access || s.accessible))
-  const members = data.groups.filter(g => destination(plan, g.id) === selected)
+  const members = data.groups.filter(g => destination(plan ?? data.locked, g.id) === selected)
   return <aside className="inspector panel">
     <div className="eyebrow">Selection details</div>
     {!point ? <p>Select a group or shelter.</p> : <>
-      <h2>{group ? <UsersRound/> : <House/>}{group ? 'Group' : 'Shelter'} {selected}</h2>
-      <p className="coords"><MapPin size={14}/>{point.lat.toFixed(4)}° N, {point.lon.toFixed(4)}° E</p>
+      <h2>{group ? <UsersRound/> : <House/>}{shelter ? shelter.name : group?.label || 'Group ' + selected}</h2>
+      <p className="coords"><MapPin size={14}/>{point.lat.toFixed(4)}°, {point.lon.toFixed(4)}°</p>
+      <div className="inline-tools">
+        <button className="tool" disabled={busy} onClick={() => edit({kind: group ? 'group' : 'shelter', id: selected})}>
+          Edit {group ? 'group' : 'shelter'}</button>
+        {shelter && <button className="tool" disabled={busy} onClick={toggle}>
+          {shelter.open ? 'Close shelter' : 'Reopen shelter'}</button>}
+      </div>
     </>}
     {group && <>
       <dl>
         <div><dt>Group size</dt><dd>{group.size} people</dd></div>
         <div><dt>Access needs</dt><dd>{group.needs_access ? 'Step-free' : 'None specified'}</dd></div>
         <div><dt>Assignment</dt><dd className={sid === null ? 'red' : sid ? 'green' : ''}>
-          {sid === null ? 'Review needed' : sid ? 'Shelter ' + sid : 'Pending'}</dd></div>
+          {sid === null ? 'Review needed' : sid ? (fixed ? 'Confirmed · ' : 'Proposed · ') + sid : 'Pending'}</dd></div>
       </dl>
       <h3>{comparison ? 'Assigned to Shelter ' + sid : 'Straight-line distances'}</h3>
       {data.shelters.map(s => <button className={'distance ' + (s.id === sid ? 'green' : '')} key={s.id} onClick={() => select(s.id)}>
-        <House size={16}/>Shelter {s.id}{s.id === sid && <Check size={16} className="green"/>}
+        <House size={16}/>{s.name}{s.id === sid && <Check size={16} className="green"/>}
         <b className="ml-auto">{fmt(data.distances[selected][s.id])} m</b>
       </button>)}
       {sid === null && <p className="alert">Unassigned. Review this group before proceeding.</p>}
@@ -126,12 +134,12 @@ function Inspector({ data, result, selected, select, comparison, why, busy }: Vi
   </aside>
 }
 
-function Results({ data, result, busy, run }: {
-  data: Scenario; result?: Result; busy: string; run: (action: string) => void
+function Results({ data, result, busy, run, editing }: {
+  data: Scenario; result?: Result; busy: string; run: (action: string) => void; editing: boolean
 }) {
   const total = data.groups.reduce((n, g) => n + g.size, 0)
   const plan = result?.plan
-  const base = result?.baseline
+  const optimized = !!result?.coverage_status
   return <footer>
     <div className="outcome" aria-live="polite">
       <div><div className="eyebrow">Accommodated</div>
@@ -143,86 +151,177 @@ function Results({ data, result, busy, run }: {
       <div className="status">
         <div className="eyebrow">Solver status</div>
         {busy ? <b className="flex gap-2"><LoaderCircle className="motion-safe:animate-spin" size={18}/>Calculating…</b> :
-          !result ? <b>Ready to allocate</b> : !base ? <b>Nearest First · Greedy</b> :
+          !result ? <b>{data.confirmed.length ? 'Confirmations held' : 'Ready to allocate'}</b> :
+          plan?.source === 'Confirmed' ? <b>Placements confirmed</b> : !optimized ? <b>Nearest First · Greedy</b> :
           <><b>{result.distance_status === 'OPTIMAL' ? 'CP-SAT · Proven optimal' : 'Best found · ' + plan?.source}</b><Proof result={result}/></>}
       </div>
     </div>
     <div className="actions">
-      <button aria-pressed={!!plan && !base} disabled={!!busy || !total} onClick={() => run('greedy')}><Route/>Nearest First</button>
-      <button aria-pressed={!!base} className="primary" disabled={!!busy || !total} onClick={() => run('optimize')}><Workflow/>Optimize</button>
+      <button aria-pressed={!!plan && !optimized && plan.source !== 'Confirmed'} disabled={!!busy || editing || !total} onClick={() => run('greedy')}><Route/>Nearest First</button>
+      <button aria-pressed={optimized} className="primary" disabled={!!busy || editing || !total} onClick={() => run('optimize')}><Workflow/>Optimize</button>
     </div>
   </footer>
 }
 
 export default function App() {
+  const [presets, setPresets] = useState<Record<string, Scenario>>({})
+  const [name, setName] = useState('')
   const [data, setData] = useState<Scenario>()
   const [result, setResult] = useState<Result>()
   const [selected, setSelected] = useState('')
   const [comparison, setComparison] = useState<Comparison>()
+  const [analysis, setAnalysis] = useState<Marginal>()
+  const [report, setReport] = useState<Recovery['report']>()
+  const [edit, setEdit] = useState<Edit>()
+  const [picking, setPicking] = useState(false)
+  const [coords, setCoords] = useState<Coordinates>()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState('')
   const [revision, setRevision] = useState(0)
+  const sequence = useRef(0)
+
   useEffect(() => {
     const controller = new AbortController()
-    request<Scenario>('scenario', undefined, AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]))
-      .then(s => {
+    request<Record<string, Scenario>>('presets', undefined, AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]))
+      .then(items => {
         if (controller.signal.aborted) return
-        setSelected(s.groups[0]?.id ?? s.shelters[0]?.id ?? '')
-        setData(s)
+        const [key, first] = Object.entries(items)[0]
+        setPresets(items)
+        setName(key)
+        setSelected(first.groups[0]?.id ?? '')
+        setData(first)
       }).catch(() => {
-        if (!controller.signal.aborted) setError('Cannot load the scenario. Check the Python server and reset.')
+        if (!controller.signal.aborted) setError('Cannot load scenarios. Check the Python server and reset.')
       })
     return () => controller.abort()
   }, [revision])
 
-  function reset() {
-    setError('')
+  function dismiss() {
     setComparison(undefined)
-    setResult(undefined)
-    setData(undefined)
-    setRevision(n => n + 1)
-  }
-  async function run(action: string, shelter?: string) {
-    setBusy(action)
+    setAnalysis(undefined)
+    setReport(undefined)
+    setEdit(undefined)
+    setPicking(false)
+    setCoords(undefined)
     setError('')
-    setComparison(undefined)
-    try {
-      if (shelter) {
-        setComparison(await request<Comparison>(action, { group: selected, shelter, assignments: result?.plan.assignments }))
-      } else {
-        setResult(await request<Result>(action, {}))
-      }
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Request failed. Retry the calculation.')
-    } finally {
-      setBusy('')
-    }
   }
 
-  function select(id: string) {
-    if (busy || id === selected) return
-    setSelected(id)
-    setComparison(undefined)
+  function install(next: Scenario, id = '', outcome?: Result) {
+    dismiss()
+    setData(next)
+    setSelected(id || next.groups[0]?.id || next.shelters[0]?.id || '')
+    setResult(outcome)
   }
-  const base: Plan | undefined = result?.baseline
-  const view = data && { data, result, selected, select }
+
+  function restore(key: string) {
+    ++sequence.current
+    setBusy('')
+    if (!presets[key]) {
+      setError('')
+      setRevision(n => n + 1)
+      return
+    }
+    setName(key)
+    install(presets[key])
+  }
+
+  // Navigation can supersede an in-flight calculation. Only its own generation may publish.
+  async function execute<T>(action: string, payload: object, publish: (value: T) => void) {
+    if (!data) return
+    const token = ++sequence.current
+    setBusy(action)
+    setError('')
+    try {
+      const value = await request<T>(action, {scenario: snapshot(data), ...payload})
+      if (token === sequence.current) publish(value)
+    } catch (e) {
+      if (token === sequence.current) setError(e instanceof Error ? e.message : 'Request failed. Retry.')
+    } finally {
+      if (token === sequence.current) setBusy('')
+    }
+  }
+  function select(id: string) {
+    if (busy || edit) return
+    dismiss()
+    setSelected(id)
+  }
+
+  if (!data) return <div className="workspace">
+    <Header reset={() => restore(name)} busy={false}/>
+    <p className="m-auto" role="status">{error || 'Loading Delhi simulation…'}</p>
+  </div>
+
+  const current = data
+  const assignments = result?.plan.assignments
+  const base = result?.baseline
+  const view = { data, result, selected, select }
+
+  function save(next: Snapshot, id: string) {
+    execute<Scenario>('scenario', {scenario: next}, value => install(value, id))
+  }
+  function run(action: string) {
+    dismiss()
+    execute<Result>(action, {}, value => setResult(value))
+  }
+  function toggle() {
+    const shelter = current.shelters.find(s => s.id === selected)
+    if (!shelter) return
+    if (!shelter.open) {
+      save({...snapshot(current), shelters: current.shelters.map(s => s === shelter ? {...s, open: true} : s)}, selected)
+      return
+    }
+    execute<Recovery>('close', {shelter: selected, assignments}, value => {
+      install(value.scenario, selected, value.result)
+      setReport(value.report)
+    })
+  }
+  function apply(id: string) {
+    const shelters = current.shelters.map(s => s.id === id ? {...s, capacity: s.capacity + 1} : s)
+    execute<Scenario>('scenario', {scenario: {...snapshot(current), shelters}}, value => install(value, id))
+  }
+  const canConfirm = result?.coverage_status && assignments?.some(([id, sid]) =>
+    sid && !destination(data.locked, id))
+  const disabled = !!busy || !!edit
   return <div className="workspace">
-    <Header reset={reset} busy={!!busy}/>
+    <Header reset={() => restore(name)} busy={false}/>
+    <nav className="tools" aria-label="Simulation tools">
+      <select aria-label="Scenario" value={name} onChange={e => restore(e.target.value)}>
+        {Object.keys(presets).map(key => <option key={key}>{key}</option>)}
+      </select>
+      <button className="tool" disabled={disabled} onClick={() => {dismiss(); setEdit({kind:'group'})}}>+ Group</button>
+      <button className="tool" disabled={disabled} onClick={() => {dismiss(); setEdit({kind:'shelter'})}}>+ Shelter</button>
+      <button className="tool" disabled={disabled} onClick={() => {
+        dismiss()
+        execute<Marginal>('marginal', {}, setAnalysis)
+      }}>Where would one more bed help?</button>
+      {data.confirmed.length > 0 && <button className="tool" disabled={disabled}
+        onClick={() => save({...snapshot(data), confirmed: []}, selected)}>Release all ({data.confirmed.length})</button>}
+      <button className="tool filled" disabled={disabled || !canConfirm}
+        onClick={() => execute<Scenario>('confirm', {assignments}, value =>
+          install(value, selected, {plan: value.locked}))}>Confirm placements</button>
+    </nav>
     {error && <div className="banner error" role="alert"><CircleAlert size={17}/>{error}</div>}
-    {!view ? !error && <p className="m-auto" role="status">Loading Delhi simulation…</p> :
-      <>
-        <main>
-          <Queue {...view}/>
-          <AllocationMap {...view} plan={result?.plan}/>
-          <Inspector {...view} busy={!!busy} comparison={comparison} why={id => run('counterfactual', id)}/>
-        </main>
-        {base && result ? <motion.div className="banner success" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-          <BedSingle size={18}/>Compared with Nearest First ({base.accommodated} accommodated · {fmt(base.person_metres)} person-m)
-          <b>{signed(result.plan.accommodated - base.accommodated)} people</b>
-          <b>{signed(result.plan.person_metres - base.person_metres)} person-m</b>
-        </motion.div> : result?.plan.unassigned ? <div className="banner warning" role="status">
-          <CircleAlert size={17}/>{result.plan.unassigned} people need review. Try Optimize to compare placements.</div> : null}
-        <Results data={view.data} result={result} busy={busy} run={run}/>
-      </>}
+    <main>
+      <Queue {...view}/>
+      <AllocationMap {...view} key={name} plan={result?.plan}
+        picking={picking} pick={value => { setCoords(value); setPicking(false) }}/>
+      {edit ? <Editor data={data} edit={edit} save={save} cancel={dismiss} busy={!!busy}
+        picking={picking} pick={() => setPicking(!picking)} coords={coords}/> :
+        analysis ? <BedAnalysis analysis={analysis} apply={apply} dismiss={dismiss} busy={!!busy}/> :
+        report && result ? <Closure report={report} result={result} dismiss={dismiss}/> :
+        <Inspector {...view} busy={!!busy} comparison={comparison} edit={setEdit} toggle={toggle}
+          why={shelter => execute<Comparison>('counterfactual', {group: selected, shelter, assignments}, setComparison)}/>}
+    </main>
+    <div className={'banner summary ' + (result?.plan.unassigned ? 'warning' : 'success')} role="status">
+      {base && result ? <>
+        <BedSingle size={18}/>vs Nearest First ({base.accommodated} placed · {fmt(base.person_metres)} person-m)
+        <b>{signed(result.plan.accommodated - base.accommodated)} people</b>
+        <b>{signed(result.plan.person_metres - base.person_metres)} person-m</b>
+      </> : result?.plan.unassigned ? <><CircleAlert size={17}/>{result.plan.unassigned} people need review.</> :
+        result?.plan.source === 'Confirmed' ? 'Confirmed in this simulation. Select a shelter to simulate closure.' :
+        result ? 'Review proposed placements before confirming.' :
+        'Arrival order follows the list. Edit a group to change its position.'}
+    </div>
+    <Results data={data} result={result} busy={busy} run={run} editing={!!edit}/>
   </div>
 }
