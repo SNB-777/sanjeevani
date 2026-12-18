@@ -1,0 +1,54 @@
+{
+  "shelters": [
+    {
+      "id": "A",
+      "synthetic": true,
+      "lat": 28.638,
+      "lon": 77.207,
+      "capacity": 5,
+      "occupied": 0,
+      "reserved": 0,
+      "buffer": 0,
+      "open": true,
+      "accessible": true
+    },
+    {
+      "id": "B",
+      "synthetic": true,
+      "lat": 28.638,
+      "lon": 77.229,
+      "capacity": 4,
+      "occupied": 0,
+      "reserved": 0,
+      "buffer": 0,
+      "open": true,
+      "accessible": true
+    }
+  ],
+  "groups": [
+    {
+      "id": "G1",
+      "synthetic": true,
+      "lat": 28.6444,
+      "lon": 77.216,
+      "size": 4,
+      "needs_access": false
+    },
+    {
+      "id": "G2",
+      "synthetic": true,
+      "lat": 28.632,
+      "lon": 77.209,
+      "size": 3,
+      "needs_access": false
+    },
+    {
+      "id": "G3",
+      "synthetic": true,
+      "lat": 28.639,
+      "lon": 77.201,
+      "size": 2,
+      "needs_access": false
+    }
+  ]
+}
