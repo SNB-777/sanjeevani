@@ -81,7 +81,7 @@ def dispatch(method: str, path: str, body: bytes) -> tuple[int, dict[str, Any]]:
             return 200, {name: snapshot(case) for name, case in PRESETS.items()}
     if method != "POST" or path not in (
         "/api/scenario", "/api/greedy", "/api/optimize", "/api/counterfactual",
-        "/api/close", "/api/confirm", "/api/marginal", *report_api.ROUTES,
+        "/api/close", "/api/confirm", "/api/marginal", "/api/reports/extract", *report_api.ROUTES,
     ):
         return 404, {"error": "Unknown endpoint"}
     try:
@@ -91,6 +91,9 @@ def dispatch(method: str, path: str, body: bytes) -> tuple[int, dict[str, Any]]:
     if not isinstance(payload, dict):
         return 400, {"error": "Expected a JSON object"}
     try:
+        if path == "/api/reports/extract":
+            from .extraction import extract
+            return extract(payload)
         return 200, calculate(path, payload)
     except ValueError as exc:
         return 400, {"error": str(exc)}

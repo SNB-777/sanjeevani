@@ -3,7 +3,7 @@
 import json
 import socket
 from time import monotonic
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from .api import dispatch, request_limit
 
@@ -62,4 +62,4 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    HTTPServer(("127.0.0.1", 8000), Handler).serve_forever()
+    ThreadingHTTPServer(("127.0.0.1", 8000), Handler).serve_forever()

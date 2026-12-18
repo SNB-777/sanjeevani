@@ -19,6 +19,8 @@ class Report(Location):
     status: str = "pending"
     incident: str | None = None
 
+    details: dict | None = None
+
     @property
     def time(self) -> datetime:
         return datetime.fromisoformat(self.timestamp)
@@ -52,6 +54,19 @@ def parse_report(row: dict) -> Report:
             raise ValueError("Use short fictional observations without contact details")
     if report.needs_access is not None and type(report.needs_access) is not bool:
         raise ValueError("Invalid accessibility value")
+    if report.details is not None:
+        d = report.details
+        if type(d) is not dict or d.keys() - {"children", "elderly", "wheelchair", "blankets", "other_needs"}:
+            raise ValueError("Invalid report details")
+        ages = [d.get(k, 0) for k in ("children", "elderly")]
+        if any(type(n) is not int or n < 0 for n in ages) or sum(ages) > report.size:
+            raise ValueError("Check children and elderly counts against the total")
+        if any(k in d and type(d[k]) is not bool for k in ("wheelchair", "blankets")):
+            raise ValueError("Invalid needs")
+        needs = d.get("other_needs", "")
+        if (type(needs) is not str or len(needs) > 160 or not needs.isprintable()
+                or re.search(r"@|(?:\d[ .+()-]*){7}", needs)):
+            raise ValueError("Check other fictional needs")
     if report.status in ("pending", "deferred"):
         if report.incident is not None:
             raise ValueError("Unresolved report cannot be counted")

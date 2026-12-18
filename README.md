@@ -61,6 +61,12 @@ Available beds equal capacity less existing occupancy, reservations and safety b
 
 Each solver stage has a one-second budget. Only proven maximum coverage enables the distance stage. If a stage times out, the best independently validated plan so far is retained, including an eligible greedy fallback. Status is reported for each stage. Bed analysis runs sequentially under a shared three-second solver budget. A trial can also retain the original plan because increasing capacity keeps it feasible. If a proof is missing, the comparison shows the best known outcomes without a proven recommendation. Rendering, validation and fallback work can add time outside the solver budget.
 
+### Optional Gemini draft
+
+In **Reports → + Fictional report**, type a synthetic observation in English, Hindi or Hinglish. Only check the fictional-data consent box and press **Analyze report** if the text can be sent to Google. Review AI labels, resolve uncertain counts, pick or enter coordinates and confirm. The new report enters duplicate review as pending. Manual entry works without Gemini.
+
+The backend reads `GEMINI_API_KEY` and `GEMINI_MODEL` (exactly `gemini-3.5-flash-lite`) at inference time from the process environment or ignored `backend/.env`. Never use Vite variables for credentials. Set `$env:SANJEEVANI_AI = 'off'` before starting Python to disable inference. See [AI extraction and live checks](docs/ai-extraction.md).
+
 ### Review duplicate reports
 
 Choose **Duplicate reports**. The [fictional observations](data/reports.json) are independent of the training generator. Their reported sizes sum to 16. Two already verified incidents account for seven people. Pending and deferred reports remain in the queue without adding demand.
@@ -76,7 +82,7 @@ See [ML evaluation and reproduction](docs/ml-evaluation.md) for the validation t
 
 ## Local API
 
-The stateless demo accepts JSON bodies up to 8 KiB for allocation and 24 KiB for report POSTs. A 15-report snapshot with full-length Devanagari text and landmarks measured 12,885 bytes in compact UTF-8 JSON. Report queues allow 15 reports, with at most 14 comparisons per request. Descriptions are limited to 160 characters and landmarks to 48.
+The stateless demo accepts JSON bodies up to 8 KiB for allocation and extraction and 24 KiB for report queue operations. A 15-report snapshot with full-length Devanagari text and landmarks measured 12,885 bytes in compact UTF-8 JSON. Report queues allow 15 reports, with at most 14 comparisons per request. Descriptions are limited to 160 characters and landmarks to 48.
 
 | Method | Path | Input |
 | --- | --- | --- |
@@ -84,6 +90,7 @@ The stateless demo accepts JSON bodies up to 8 KiB for allocation and 24 KiB for
 | GET | /api/scenario | Original scenario |
 | GET | /api/presets | Four synthetic scenarios |
 | GET | /api/reports/demo | Two verified incidents and four synthetic observations |
+| POST | /api/reports/extract | Only `synthetic: true` and `text`. Returns a draft or manual fallback |
 | POST | /api/reports/add | Snapshot, reports and a pending report to save and analyze |
 | POST | /api/reports/analyze | Snapshot, reports and unresolved report ID |
 | POST | /api/reports/review | Snapshot, reports, report ID and explicit decision |
@@ -97,7 +104,7 @@ The stateless demo accepts JSON bodies up to 8 KiB for allocation and 24 KiB for
 
 The frontend sends `scenario` with each POST. Include only `groups` in arrival order, `shelters`, and `confirmed` (a list of group and shelter ID pairs). Exclude computed distances and totals. The examples without `scenario` default to the original fixture. Use a complete assignment list for comparisons and confirmations, with JSON `null` for an unassigned group. The server validates constraints and recomputes totals from the submitted records. No shared state or identity is stored.
 
-Report POSTs require `scenario` and `reports`. Add uses `report`, analyze uses `id`, and review uses `id` and `decision`. A decision is either `{"action":"defer"}` or an explicit resolution such as `{"action":"link","incident":"I1","size":4,"needs_access":false}`. Use `separate` with a new incident ID to verify a distinct group.
+Report queue operations (add, analyze, review) require `scenario` and `reports`. Add uses `report`, analyze uses `id`, and review uses `id` and `decision`. A decision is either `{"action":"defer"}` or an explicit resolution such as `{"action":"link","incident":"I1","size":4,"needs_access":false}`. Use `separate` with a new incident ID to verify a distinct group.
 
 Snapshots allow up to 64 groups and 32 shelters, subject to the applicable request limit including assignments. Counts are integers up to 10,000. A shelter at that maximum cannot receive a simulated bed. IDs are unique across records. Coordinates are latitude and longitude in degrees, converted to longitude first for MapLibre.
 
