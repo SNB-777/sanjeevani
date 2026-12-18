@@ -1,0 +1,55 @@
+# Local environment and credentials
+.env
+.env.*
+!.env.example
+.envrc
+.aws/
+.aws-sam/
+.aws-credentials
+.npmrc
+.pypirc
+secrets/
+secrets.json
+credentials
+credentials.json
+credentials*.csv
+*accessKeys.csv
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa
+id_ed25519
+*.tfstate
+*.tfstate.*
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# JavaScript and builds
+node_modules/
+.vite/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+*.local
+*.zip
+*.log
+deployment-artifacts/
+
+# Editors and operating systems
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
