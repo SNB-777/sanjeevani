@@ -10,7 +10,27 @@ This fictional example illustrates why the order of decisions matters. Other arr
 
 ## Project status
 
-Initial project setup for AWS Winter Hacks 2026. The application is in development. This repository does not yet contain a runnable service.
+Initial project setup for AWS Winter Hacks 2026. The temporary frontend labels the simulation. The Python package has dependency smoke tests. There is no API, map or allocation workflow yet.
+
+## Local setup
+
+Use Windows PowerShell 5.1 from the repository root. This setup was prepared with Node.js 24.12.0, npm 11.6.2 and Python 3.13.1 on Windows x64. Create the virtual environment only if it is missing.
+
+```powershell
+if (-not (Test-Path .\.venv\Scripts\python.exe)) { py -3.13 -m venv .venv }
+.\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
+.\.venv\Scripts\python.exe -m pip check
+.\.venv\Scripts\python.exe -m pytest -q
+Set-Location frontend
+npm.cmd ci
+npm.cmd run lint
+npm.cmd run build
+npm.cmd run dev
+```
+
+The build includes TypeScript checking. Open the local URL printed by Vite. Stop the server with Ctrl+C. No cloud credentials are needed.
+
+The frontend uses React, Vite, TypeScript, Tailwind CSS and Lucide React. Motion and MapLibre GL JS are installed for later use. The Python environment includes Google OR-Tools, NumPy, scikit-learn and pytest. The frontend lockfile and the Windows Python requirements pin resolved versions.
 
 ## Planned workflow
 
