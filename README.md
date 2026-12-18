@@ -45,6 +45,10 @@ Open the URL printed by Vite (normally http://127.0.0.1:5173/). Vite proxies /ap
 
 ## Try the simulation
 
+The **Allocation** tab shows the current plan. **Reports** opens the review queue. Use the sidebar control to expand the map, or switch between **List** and **Map** on a narrow screen. Select a location to open its details. Close the inspector with the × button or Escape.
+
+Before running a plan, only confirmed placements count as accommodated. Beds free excludes occupancy, reservations, buffers and placements in the displayed plan. Average straight-line distance divides person-metres by accommodated people. Open the plan status for totals and solver details. Solid lines show the current placements. Dashed amber lines show changed placements in a **Why this shelter?** comparison.
+
 1. Start with **Nine beds, nine people**. Inspect a group or shelter on the map or in the list. The [original synthetic fixture](data/delhi.json) and [preset definitions](backend/simulation.py) are loaded at API startup.
 2. Run **Nearest First**. Groups arrive in file order, breaking equal distance ties by shelter ID. In this order, 7 people fit and G3 needs review. Four of the six possible orders fit everyone.
 3. Run **Optimize**. CP-SAT proves that 9 people fit and then minimizes person-distance at that coverage. Each distance is a Haversine estimate rounded to metres (Earth radius 6,371 km) before multiplying by group size. The totals are 10,709 person-metres for the supplied greedy order and 9,097 for the optimum.
@@ -52,8 +56,8 @@ Open the URL printed by Vite (normally http://127.0.0.1:5173/). Vite proxies /ap
 
 ### Edit and compare
 
-- Use **+ Group** or **+ Shelter** to add a fictional record. Select a record to edit its fields. Pick coordinates from the basemap or enter latitude and longitude. Change arrival order by editing a group's position. Use the fit control for points added outside the current map view.
-- Choose **One bed short** and run **Where would one more bed help?**. Each option adds one bed independently to a single open shelter. The baseline places 7 people. A and B can each place 9 with an extra bed, at 9,097 and 16,179 person-metres respectively. **Apply simulation** changes only the selected shelter in the local scenario. Run **Optimize** to generate a new proposal.
+- Use **Add** beside **Groups** or **Shelters** to add a fictional record. Select a record to edit its fields. Pick coordinates from the basemap or enter latitude and longitude. Change arrival order by editing a group's position. Use the fit control for points added outside the current map view.
+- Choose **One bed short** and run **Where would one more bed help?**. The independent baseline places 7 people. The footer continues to show your current plan. A and B can each place 9 with an extra bed, at 9,097 and 16,179 person-metres respectively. **Add bed at A** or **Add bed at B** changes only that shelter's capacity and clears the proposal. Confirmed placements remain. Run **Optimize** to generate a new proposal.
 - Choose **Accessibility constraint**. Only A has step-free access. G2 and G3 need it. Compare the arrival-order baseline with the optimized plan.
 - Choose **Sudden shelter closure**, run **Optimize**, then **Confirm placements**. Select A and click **Close shelter**. G1 stays confirmed at B. The revised plan proposes moving G2 and G3 to C. Review the changes before confirming. Select the closed shelter to reopen it.
 
@@ -72,7 +76,7 @@ The backend reads `GEMINI_API_KEY` and `GEMINI_MODEL` (exactly `gemini-3.5-flash
 Choose **Duplicate reports**. The [fictional observations](data/reports.json) are independent of the training generator. Their reported sizes sum to 16. Two already verified incidents account for seven people. Pending and deferred reports remain in the queue without adding demand.
 
 1. Select R2. Compare the observations and evidence in the review panel. R1 and R2 describe one group. R3 is a different nearby group that the model also flags.
-2. Under **Coordinator decision**, link R2 to I1. Resolve its size as four and step-free access as No. Defer R4 while its conflicting size and access requirement remain uncertain. Run **Optimize**. All seven verified people fit.
+2. Under **Coordinator decision**, link R2 to I1. Resolve its size as four and step-free access as No. Defer R4 while its conflicting size and access requirement remain uncertain. Run **Optimize verified groups**. All seven verified people fit.
 3. To simulate a counting error, reset the preset, select R2 and **Keep separate** with four people and step-free access No. Optimize again. Demand rises to 11 and the intact-group constraint leaves three people unassigned, including the genuinely distinct group.
 4. Reset to restore the demo. In any scenario, open **Reports** and use **+ Fictional report** to enter an observation. Use only fictional text and locations. Never enter personal information.
 
@@ -110,7 +114,7 @@ Snapshots allow up to 64 groups and 32 shelters, subject to the applicable reque
 
 ## Dependencies and credits
 
-The frontend uses React, Vite, TypeScript, Tailwind CSS, Lucide React, Motion and MapLibre GL JS. The Liberty basemap uses [OpenFreeMap](https://openfreemap.org/), [OpenMapTiles](https://openmaptiles.org/) and [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). It requires network access and WebGL. A schematic and selectable lists remain available without the basemap. The Python environment includes Google OR-Tools, NumPy, scikit-learn and pytest. The frontend lockfile and the Windows Python requirements pin resolved versions.
+The frontend uses React, Vite, TypeScript, Tailwind CSS, Lucide React, Motion and MapLibre GL JS. The map defaults to Positron. The layers button switches to Liberty for additional street detail. Both use [OpenFreeMap](https://openfreemap.org/), [OpenMapTiles](https://openmaptiles.org/) and [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). They require network access and WebGL. A schematic and selectable lists remain available without the basemap. The Python environment includes Google OR-Tools, NumPy, scikit-learn and pytest. The frontend lockfile and the Windows Python requirements pin resolved versions.
 
 ## Planned workflow
 

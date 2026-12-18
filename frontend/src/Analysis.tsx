@@ -10,19 +10,28 @@ export function BedAnalysis({ analysis, apply, dismiss, busy }: {
 }) {
   const base = analysis.baseline.plan
   return <aside className="panel drawer">
-    <button className="tool float-right" onClick={dismiss}>Back</button>
+    <div className="eyebrow">Capacity analysis</div>
     <h2>One more bed</h2>
-    <p className="hint">Optimized baseline · {base.accommodated} placed · {base.unassigned} awaiting · {fmt(base.person_metres)} person-m</p>
-    <Proof result={analysis.baseline}/>
+    <div className="baseline">
+      <h3>Independent baseline</h3>
+      <b>{base.accommodated} placed · {base.unassigned} awaiting</b>
+      <details><summary>Distance and solver status</summary>
+        {fmt(base.person_metres)} person-metres<Proof result={analysis.baseline}/>
+      </details>
+    </div>
+    <p className="hint">This baseline is separate from your plan. Adding a bed changes capacity only. Optimize again to use it.</p>
     <p className={analysis.proven ? 'analysis' : 'alert'}>{analysis.message}</p>
-    {analysis.options.map(row => <div key={row.id} className="trial">
-      <b>{row.name} · +{row.added} bed</b>
-      <p>{signed(row.gain)} people · {row.plan.unassigned} awaiting</p>
-      <p>{fmt(row.plan.person_metres)} person-m ({signed(row.distance_delta)})</p>
-      <Proof result={row}/>
+    {analysis.options.map(row => <div key={row.id} className="trial bed-option">
+      <div><b>{row.name} · +{row.added} bed</b>
+        <p>{signed(row.gain)} people · {row.plan.unassigned} awaiting</p>
+      </div>
       <button disabled={busy} className={'tool ' + (analysis.leaders.includes(row.id) ? 'filled' : '')}
-        onClick={() => apply(row.id)}>Apply simulation · {row.id}</button>
+        onClick={() => apply(row.id)}>Add bed at {row.id}</button>
+      <details><summary>{fmt(row.plan.person_metres)} person-m ({signed(row.distance_delta)})</summary>
+        <Proof result={row}/>
+      </details>
     </div>)}
+    <button className="tool" onClick={dismiss}>Keep current capacity</button>
   </aside>
 }
 

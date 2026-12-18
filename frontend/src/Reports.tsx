@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { available } from './api'
 import type { Scenario } from './api'
 import { extractDraft, pendingReport, type Draft, type Report, type Analysis } from './reportState'
@@ -27,11 +27,12 @@ export function ReportQueue({ data, reports, selected, inspect, create, busy }: 
   const beds = data.shelters.reduce((n, s) => n + available(s), 0)
   return <aside className="panel queue">
     <h2>Reports <span className="count">{reports.length}</span></h2>
-    <p className="sub">Reported sizes sum to {sum} before review.</p>
+    <p className="sub">{reports.filter(r => !r.incident).length} awaiting review · {reports.filter(r => r.incident).length} resolved
+      <br/>{sum} people reported before review.</p>
     <p><b>{data.groups.length} verified incidents · {people} people</b></p>
-    <p className="sub">{beds} beds · {reports.filter(r => !r.incident).length} awaiting review</p>
+    <p className="sub">{beds} usable beds before allocation</p>
     <button className="tool filled" disabled={busy || reports.length >= 15} onClick={create}>+ Fictional report</button>
-    {reports.map(r => <button className="item" key={r.id} disabled={busy}
+    {[...reports].sort((a,b) => Number(!!a.incident) - Number(!!b.incident)).map(r => <button className="item" key={r.id} disabled={busy}
       aria-pressed={selected === r.id} onClick={() => inspect(r)}>
       <span className="grow"><b>{r.id} · {r.size} reported · {r.timestamp.slice(-5)}</b>
         <small className={r.incident ? 'green' : 'waiting'}>{r.status} {r.incident && ' · ' + r.incident}</small>
@@ -45,10 +46,14 @@ function Decision({ data, current, decide }: {
   data: Scenario; current: Report; decide: (decision: object) => void
 }) {
   const [target, setTarget] = useState('')
+  const form = useRef<HTMLFormElement>(null)
+  useLayoutEffect(() => {
+    if (target) form.current?.scrollIntoView({block: 'start'})
+  }, [target])
   const group = data.groups.find(g => g.id === target)
   const conflict = group && (group.size !== current.size ||
     (current.needs_access !== null && current.needs_access !== group.needs_access))
-  return <form className="trial" onSubmit={e => {
+  return <form ref={form} className="trial decision" onSubmit={e => {
     e.preventDefault()
     const values = new FormData(e.currentTarget)
     decide({action: group ? 'link' : 'separate', incident: group?.id ?? String(values.get('incident')),
@@ -91,22 +96,22 @@ export function ReviewPanel({ data, reports, selected, analysis, decide, busy }:
       <>
         <Observation report={current}/>
         {analysis && !current.incident && <>
-          <h3>Ranked observations</h3>
-          <p className="sub">{analysis.threshold === null ? 'Model unavailable · distance, time and count rule only'
-            : 'Logistic regression · review score ≥ ' + analysis.threshold.toFixed(3) + ' flagged. Scores are not verified probabilities.'}</p>
+          <h3>Reports to compare</h3>
+          {analysis.threshold === null && <p className="sub">Model unavailable · distance, time and count rule only</p>}
           {!analysis.matches.length && <p>No other reports in this scenario.</p>}
           {analysis.matches.map(({id, score, flag, evidence: e}) => {
             const other = reports.find(r => r.id === id)!
             return <div key={id} className="trial">
-              <strong className={flag ? 'waiting' : ''}>{score === null ? 'Rule' : score.toFixed(3)}
-                {flag ? ' · Possible duplicate' : ' · Below threshold'}</strong>
+              <strong className={flag ? 'waiting' : ''}>{flag ? 'Possible duplicate' : 'Lower similarity'}</strong>
               <Observation report={other}/>
-              <p>{e.metres} m · {e.minutes} min · {e.count_gap ? 'Count differs by ' + e.count_gap : 'Same count'}</p>
-              <p>{e.access_unknown ? 'Access unknown' : e.access_conflict ? 'Access conflict' : 'Same access requirement'}</p>
-              <small>Text {e.text_missing || e.text === null ? 'unavailable' : pct(e.text)} · Landmark {e.landmark_missing ? 'unknown' : pct(e.landmark)}</small>
+              <p>{e.metres} m apart · {e.minutes} min apart · {e.count_gap ? 'Count differs by ' + e.count_gap : 'Same count'}</p>
+              <p className={e.access_conflict ? 'alert' : ''}>{e.access_unknown ? 'Access unknown' : e.access_conflict ? 'Access conflict' : 'Same access requirement'}</p>
+              <details><summary>Matching details</summary>
+              {score !== null && <small>Logistic score {score.toFixed(3)} · threshold {analysis.threshold?.toFixed(3)}. Not a verified probability.</small>}
+              <small>Text {e.text_missing || e.text === null ? 'unavailable' : pct(e.text)} · Landmark {e.landmark_missing ? 'unknown' : pct(e.landmark)}</small></details>
             </div>
           })}
-          <fieldset disabled={busy}><Decision data={data} current={current} decide={decide}/></fieldset>
+          <fieldset className="decision-wrap" disabled={busy}><Decision data={data} current={current} decide={decide}/></fieldset>
         </>}
       </>}
   </aside>
@@ -121,7 +126,7 @@ function Needs({name, label, value}: {name: string; label: string; value?: boole
 }
 
 function Guidance({draft: d}: {draft: Draft}) {
-  return <section className="trial" role="status">
+  return <section className="trial guidance" role="status">
     <h3>AI suggestions · verify before saving</h3>
     {(d.minimum != null || d.maximum != null) && <p>Reported range · {d.minimum ?? '?'} to {d.maximum ?? '?'}</p>}
     {d.size == null && <p className="alert">Confirm the exact count before entering it.</p>}
