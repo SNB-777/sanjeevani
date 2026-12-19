@@ -157,9 +157,9 @@ The frontend uses React, Vite, TypeScript, Tailwind CSS, Lucide React, Motion an
 3. The coordinator can try a different assignment, inspect the trade-off and approve a plan.
 4. When shelter availability changes, the coordinator can review affected groups and recompute a plan.
 
-## Planned implementation
+## AWS deployment preparation
 
-A React and TypeScript map interface will call a Python optimizer through API Gateway and AWS Lambda. DynamoDB will store versioned simulation state so an outdated plan cannot silently overwrite a shelter update.
+The [deployment guide](docs/deployment.md) covers the HTTP API v2 Lambda handler, hash-pinned Linux ZIP build, permissions, verification and future DynamoDB design. Local adapter tests run in the normal Python suite. The ZIP still needs a Linux and cloud smoke test. The demo remains stateless on the server, and Gemini is disabled by default on Lambda.
 
 ## Scope
 

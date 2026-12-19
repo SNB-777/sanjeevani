@@ -1,4 +1,4 @@
-"""Stateless local API. Only raw scenario fields cross the input boundary."""
+"""Stateless simulation API. Only raw scenario fields cross the input boundary."""
 
 import json
 from dataclasses import asdict
@@ -71,7 +71,7 @@ def calculate(path: str, payload: dict) -> dict:
     raise ValueError("Missing request fields")
 
 
-def dispatch(method: str, path: str, body: bytes) -> tuple[int, dict[str, Any]]:
+def dispatch(method: str, path: str, body: bytes, *, extraction_mode: str = "local") -> tuple[int, dict[str, Any]]:
     if len(body) > request_limit(path):
         return 413, {"error": "Request too large"}
     if method == "GET":
@@ -98,7 +98,7 @@ def dispatch(method: str, path: str, body: bytes) -> tuple[int, dict[str, Any]]:
     try:
         if path == "/api/reports/extract":
             from .extraction import extract
-            return extract(payload)
+            return extract(payload, mode=extraction_mode)
         return 200, calculate(path, payload)
     except ValueError as exc:
         return 400, {"error": str(exc)}

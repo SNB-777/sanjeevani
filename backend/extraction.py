@@ -108,7 +108,7 @@ def failure(code, reason):
     return code, {"available": False, "error": reason, "manual": True}
 
 
-def extract(payload):
+def extract(payload, *, mode="local"):
     global _next
     source = payload.get("text")
     if (set(payload) != {"synthetic", "text"} or payload["synthetic"] is not True
@@ -116,14 +116,17 @@ def extract(payload):
             or not source.isprintable() or re.search(
                 r"@|(?:\d[ .+()-]*){7}|https?://|[a-zA-Z0-9_-]{32,}|(?:key|password|token)\s*[:=]", source, re.I)):
         return failure(400, "invalid_report")
-    if os.getenv("SANJEEVANI_AI") == "off":
+    if mode not in ("local", "environment") or os.getenv("SANJEEVANI_AI") == "off":
         return failure(503, "disabled")
     if not _lock.acquire(False):
         return failure(429, "busy")
     try:
         if time.monotonic() < _next:
             return failure(429, "throttled")
-        key, model = config()
+        if mode == "environment":
+            key, model = os.getenv("GEMINI_API_KEY"), os.getenv("GEMINI_MODEL")
+        else:
+            key, model = config()
         if not key:
             return failure(503, "missing_key")
         if model != MODEL:
