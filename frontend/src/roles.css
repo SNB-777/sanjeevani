@@ -1,0 +1,173 @@
+[hidden] { display:none!important }
+.role-switch,.switch-shelter { display:flex; align-items:center; gap:9px; font-size:13px; font-weight:500; color:var(--muted) }
+.role-switch select,.switch-shelter select { background:#edf5f1; color:var(--teal); padding:8px; border-radius:6px; font-weight:600; max-width:185px }
+.portal { height:100dvh; display:flex; flex-direction:column }
+.portal-body { flex:1; overflow:auto; overflow-wrap:anywhere }
+.portal-head { display:flex; align-items:center; padding:0 5vw; gap:18px; background:var(--deep); color:white }
+.portal-head .brand { height:68px; border:0 }
+.portal-head > span { color:#d7e7e5; font-size:13px; flex:1 }
+.portal-head .role-switch { color:white }
+.portal-head .language { padding:8px 14px; border:1px solid #ffffff5c; border-radius:6px }
+.public { background:#fbf6ec; --teal:#09665c }
+.public .portal-head { background:#16483f }
+.public .brand { background:transparent }
+.public:lang(hi) { line-height:1.65; font-family:"Nirmala UI","Noto Sans Devanagari",sans-serif }
+.journey { max-width:638px; margin:auto; padding:clamp(20px,4vh,48px) 20px 30px; font-size:15px }
+.steps { display:flex; justify-content:space-between; margin:0 0 24px; color:#59645f; font-size:13px; font-weight:600 }
+.steps li { display:flex; align-items:center; gap:8px }
+.steps span { display:grid; place-items:center; border:1px solid #8a9f99; height:28px; width:28px; border-radius:50% }
+.steps .reached { color:var(--teal) }
+.steps .reached span { color:white; background:var(--teal); border-color:transparent }
+.steps li[aria-current] span { box-shadow:0 0 0 4px #d7e7da }
+.story { background:#fffefa; border-radius:18px; border:1px solid #e8dfcf; padding:clamp(20px,3vw,36px); box-shadow:0 6px 24px #52401e08 }
+.story > .hero-symbol { width:50px; height:50px; padding:10px; color:#824311; background:#ffe3b7; border-radius:50% }
+.story h1,.hub h1 { font-size:28px; line-height:1.25; letter-spacing:-.035em; font-weight:650; color:#163e37 }
+.story h1 { margin:12px 0 8px; outline:none }
+.story:lang(hi) h1 { letter-spacing:0; line-height:1.6 }
+.story p,.story blockquote { margin:8px 0 15px; color:#4a5c57 }
+.story p.red { color:var(--critical) }
+.story .tool,.manual { width:100%; font-size:15px; padding:12px 16px; border-radius:9px; min-height:46px }
+.story .tool.filled { margin-top:16px }
+.message-box { display:block; border:1px solid #a8b9b2; border-radius:10px; background:white; padding:14px; margin:18px 0 10px }
+.message-box:focus-within { box-shadow:0 0 0 2px var(--teal) }
+.message-box textarea { width:100%; min-height:96px; font-size:16px; resize:vertical; outline:none }
+.message-box small { text-align:right; margin:0 }
+.example { font-weight:400; text-align:left; justify-content:start; padding:10px 0; font-size:14px }
+.manual,.example:hover,.language:hover { color:var(--teal) }
+.language:hover { background:white }
+.manual:hover { background:#edf5f1 }
+.consent { display:flex; align-items:flex-start; font-size:14px; gap:10px; margin-top:20px; cursor:pointer }
+.consent input { width:18px; height:18px; accent-color:var(--teal); margin-top:2px; flex:none }
+.disclaimer { font-size:13px; color:#605845; text-align:center; padding:18px 8px }
+.suggestions,.story blockquote { padding:12px 16px; background:#f6eddc; border-radius:8px; margin:14px 0; font-size:14px }
+.suggestions p { margin:4px 0 }
+.details-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px 14px }
+.details-grid label { margin:0; font-size:14px }
+.details-grid :is(input,select) { font-size:16px }
+.places { display:grid; gap:8px }
+.places .tool { justify-content:start }
+.places .tool[aria-pressed=true] { border-color:var(--teal) }
+.citizen-map { display:flex; height:340px; margin-top:10px }
+.citizen-map .map-top { left:6px; max-width:calc(100% - 66px) }
+.citizen-map .map-info { font-size:12px; padding:5px; gap:4px; flex-wrap:wrap }
+.management { background:#f3f6f5 }
+.hub { max-width:1150px; padding-top:24px }
+.hub h1 { display:flex; align-items:center; gap:12px; margin-top:4px }
+.hub h1 span { font-size:13px; background:white; border-radius:5px; padding:5px 10px; letter-spacing:0 }
+.hub h2 { font-size:18px }
+.hub h2 svg { color:var(--teal) }
+.switch-shelter select { background:white; border:1px solid var(--line) }
+.saved,.warnings { display:flex; align-items:center; gap:10px; margin-top:14px; background:var(--selected); color:var(--teal); font-size:13px; padding:9px 14px; border-radius:6px; animation:appear .18s ease-out }
+.warnings { color:#894903; background:#fff3df; flex-wrap:wrap; gap:4px 22px }
+.manager-columns { display:grid; grid-template-columns:1.25fr 1fr; gap:20px; align-items:start }
+.manager-columns > * { min-width:0 }
+.headcounts { display:grid; grid-template-columns:repeat(3,1fr); margin-bottom:15px }
+.headcounts > div { display:flex; align-items:center; gap:6px; flex-wrap:wrap; color:var(--muted); font-size:13px }
+.headcounts strong { font-size:28px; color:var(--ink); display:flex; align-items:baseline; gap:8px; width:100%; line-height:1.1 }
+.headcounts small { font-weight:400 }
+.headcounts svg,.headcounts > div:last-child strong { color:var(--teal) }
+.bed-bar { height:30px; background:#eef3f1; border-radius:5px; overflow:hidden; display:flex; position:relative }
+.bed-lines { position:absolute; inset:0; background-image:linear-gradient(to right,transparent calc(100% - 2px),white 0) }
+.bed-0 { background:#153844 }
+.bed-1 { background:#087163 }
+.bed-2 { background:repeating-linear-gradient(135deg,#c7b4e2 0 3px,#72569a 3px 6px) }
+.bed-3 { background:repeating-linear-gradient(135deg,#f2bf74 0 4px,#cc802b 4px 7px) }
+.bed-4 { background:repeating-linear-gradient(90deg,#879195 0 2px,#d4dbdb 2px 4px) }
+.bed-5 { background:#cceae0 }
+.capacity-view ul { display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-top:12px; font-size:13px }
+.capacity-view li { display:flex; align-items:center; gap:6px }
+.capacity-view li i { width:12px; height:12px; border-radius:2px }
+.mini .bed-bar { height:7px; margin-top:6px; width:100%; min-width:80px }
+.supply-row,.guest,.attention { padding:13px 0; border-bottom:1px solid var(--line) }
+.guest:last-child,.attention:last-child { border:0; padding-bottom:0 }
+.supply-row progress { accent-color:var(--teal); height:9px; display:block; width:100%; margin-top:6px }
+.attention { display:flex; align-items:center; flex-wrap:wrap; gap:12px }
+.attention div { flex:1; min-width:180px }
+.timeline li { position:relative }
+.timeline li:not(:last-child)::before { content:''; position:absolute; border-left:1px solid #a1beba; top:calc(50% + 13px); height:calc(100% - 26px); left:9px }
+.timeline a:hover { text-decoration:underline; color:var(--teal) }
+.inventory td:nth-child(9) { font-weight:400; color:var(--ink) }
+.inventory td:nth-child(10) { font-weight:700; color:var(--teal) }
+@media (min-width:851px) and (max-height:800px) {
+  .brief { padding:19px 28px }
+  .brief h2 { margin-top:7px; font-size:28px }
+  .brief .jump { margin-top:14px }
+  .numbers { padding:13px 0 }
+  .columns { margin-top:16px }
+  .journey { padding-top:18px }
+  .story { padding:20px 28px }
+  .message-box textarea { min-height:74px }
+}
+@media (max-width:1180px) {
+  header .picker span,header .reset span,.shell .notice svg { display:none }
+  .stage header { gap:10px }
+  .stage header .role-switch { display:grid; gap:1px; font-size:11px }
+  .stage header .role-switch select { padding:4px; font-size:12px }
+  .shell .notice { font-size:11px }
+}
+@media (max-width:850px) {
+  .stage header { gap:4px; padding:0 6px 4px; grid-template-columns:1fr auto auto }
+  .stage header .brand { padding-left:4px }
+  .stage header .notice { grid-column:1; grid-row:2; margin:0 0 0 4px }
+  .stage header h1 { grid-column:1; grid-row:3; margin-left:4px }
+  .stage header .role-switch { grid-area:1/2/3/4; color:white }
+  .stage header .role-switch select { max-width:42vw }
+  .stage header .picker { grid-row:3; grid-column:2 }
+  .stage header .reset { grid-row:3; grid-column:3 }
+  .portal-head { display:grid; grid-template-columns:1fr auto auto; gap:4px 8px; padding:9px 14px }
+  .portal-head .brand { height:auto; padding:0 }
+  .portal-head > span { grid-column:1/3; grid-row:2; font-size:11px }
+  .portal-head .role-switch { display:grid; gap:2px; font-size:11px; grid-column:3; grid-row:1/3 }
+  .portal-head select { font-size:12px; padding:7px 4px; max-width:38vw }
+  .portal-head .language { padding:3px 6px; font-size:12px }
+  .manager-columns { display:block }
+  .hub .surface { margin-top:14px }
+  .hub h1 { font-size:23px }
+  .capacity-view ul { display:grid; grid-template-columns:1fr 1fr; font-size:12px }
+  .capacity-view li b { margin-left:auto }
+  .headcounts > div { font-size:12px }
+  .headcounts svg { display:none }
+  .headcounts strong { font-size:22px; gap:3px }
+  .headcounts small { font-size:11px }
+  .hub .tool { min-height:42px }
+  .guest .tool { flex:auto }
+}
+@media (max-width:520px) {
+  .steps { font-size:12px; margin:0 0 16px }
+  .steps li { flex-direction:column; gap:5px; min-width:56px }
+  .journey { padding:18px 12px }
+  .story h1 { font-size:23px }
+  .details-grid { gap:10px }
+  .details-grid label { font-size:13px }
+  .story > .hero-symbol { width:42px; height:42px }
+  .details-grid label:first-child { grid-column:span 2 }
+  .story .tool,.manual { font-size:14px }
+  .story dl { font-size:13px }
+  .story dl dd { max-width:55% }
+  .story .consent { font-size:13px }
+}
+.manager-jumps { display:flex; gap:18px; color:var(--teal); font-size:13px; justify-content:flex-end; margin:12px 0 -6px }
+.manager-jumps button { padding:5px }
+.manager-jumps button:hover { text-decoration:underline }
+.supply-row progress::-webkit-progress-value { background:var(--teal) }
+.supply-row progress::-webkit-progress-bar { background:#e5eeeb; border-radius:3px; overflow:hidden }
+.story dl div { padding-block:7px }
+.story h1:focus-visible,.portal-head:focus-visible { outline:none }
+@media (max-width:850px) {
+  .stage header .notice { font-size:10px; white-space:nowrap }
+  .stage header .role-switch { justify-self:end; margin-right:6px }
+  .stage header .role-switch select { min-height:32px }
+  .stage header .brand { height:32px }
+  .stage header .picker { padding-block:3px }
+  .stage header .picker select { max-width:48vw }
+  .manager-jumps { justify-content:space-evenly }
+  .manager-jumps button { min-height:38px }
+  .portal-head .language { min-height:34px }
+  .portal-head .role-switch select { min-height:34px }
+}
+@media (max-width:370px) {
+  .stage header .notice { white-space:normal }
+  .stage header .picker select { max-width:43vw }
+  .portal-head .brand strong { font-size:10px }
+  .portal-head select { max-width:31vw }
+}

@@ -16,7 +16,7 @@ export default function Editor({ data, edit, save, cancel, pick, picking, coords
   const [initial] = useState(g ?? s)
   const stale = initial && JSON.stringify(initial) !== JSON.stringify(g ?? s)
   const point = coords ?? initial
-  const locked = g && data.confirmed.some(([id]) => id === g.id)
+  const locked = g && [...data.confirmed,...data.arrived].some(([id]) => id === g.id)
   const count = data.groups.length + (g ? 0 : 1)
   const order = g ? data.groups.indexOf(g) + 1 : count
 
@@ -65,7 +65,7 @@ export default function Editor({ data, edit, save, cancel, pick, picking, coords
         </> : <>
           <div className="pair">
             {(['capacity', 'occupied', 'reserved', 'buffer'] as const).map(key =>
-              <label key={key} className="capitalize">{key}<input type="number" required name={key} min={0}
+              <label key={key} className="capitalize">{key==='occupied'?'External occupancy':key==='reserved'?'External holds':key}<input type="number" required name={key} min={0}
                 max={10000} defaultValue={s?.[key] ?? 0}/></label>)}
           </div>
           <label><input type="checkbox" name="accessible" defaultChecked={s?.accessible ?? true}/> Accessible</label>

@@ -22,12 +22,14 @@ function schematic(points: Point[], width: number, height: number): Positions {
   }]))
 }
 
-export default function AllocationMap({ data, selected, select, plan, alternative, picking, pick, scenario, expand, cancel }: {
+export default function AllocationMap({ data, selected, select, plan, alternative, picking, pick, scenario, expand, cancel, citizen }: {
+  citizen?: "hi" | "en"
   picking: boolean; pick: (coords: Pick<Point, 'lon' | 'lat'>) => void
   data: Scenario; selected: string; select: (id: string) => void; plan?: Plan
   alternative?: Plan; scenario: string; expand: () => void; cancel: () => void
 }) {
-  const points = useMemo(() => [...data.groups, ...data.shelters], [data])
+  const hi = citizen === 'hi'
+  const points = useMemo(() => citizen ? [] : [...data.groups, ...data.shelters], [data,citizen])
   const host = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MapLibreMap | null>(null)
   const reduced = useReducedMotion()
@@ -125,6 +127,7 @@ export default function AllocationMap({ data, selected, select, plan, alternativ
   }, [points, phase, selected, plan, data])
 
   const links = useMemo(() => {
+    if (citizen) return []
     const lookup = new Map(points.map(p => [p.id, [p.lon, p.lat]]))
     const current = plan ?? data.locked
     // A closed shelter or unassigned group has no link to highlight.
@@ -143,7 +146,7 @@ export default function AllocationMap({ data, selected, select, plan, alternativ
           },
         }]
       }))
-  }, [points, plan, data.locked, alternative, selected])
+  }, [points, plan, data.locked, alternative, selected, citizen])
 
   useEffect(() => {
     if (phase !== 'ready') return
@@ -222,25 +225,25 @@ export default function AllocationMap({ data, selected, select, plan, alternativ
   }
   const duration = reduced ? 0 : 220
   const streets = style === 'liberty'
-  return <section ref={overlay} className={picking ? 'map picking' : 'map'} aria-label="Delhi allocation map">
+  return <section ref={overlay} className={picking ? 'map picking' : 'map'} aria-label={hi?'दिल्ली का नक्शा':citizen?'Fictional location':'Delhi allocation map'}>
     <div ref={host} className={'absolute inset-0 ' + (phase !== 'ready' ? 'invisible' : '')}/>
     <div className="map-top">
       {!picking && <button className="expand" aria-label="Show list" onClick={expand}><List/>List</button>}
       <div className="map-info">
-        {phase === 'ready' ? picking ? 'Choose a point' : <><MapPin/>Delhi, India</> :
-          phase === 'loading' ? 'Loading map…' :
-          <><MapPinOff/>Map unavailable · Schematic<button aria-label="Retry map" onClick={() => retry()}><RotateCw/></button></>}
-        {picking && <button onClick={cancel}>Cancel</button>}
+        {phase === 'ready' ? picking ? hi ? 'स्थान चुनें' : 'Choose a point' : <><MapPin/>Delhi, India</> :
+          phase === 'loading' ? hi?'नक्शा खुल रहा है…':'Loading map…' :
+          <><MapPinOff/>{hi?'नक्शा उपलब्ध नहीं है':citizen?'Map unavailable':'Map unavailable · Schematic'}<button aria-label={hi?'फिर कोशिश करें':'Retry map'} onClick={() => retry()}><RotateCw/></button></>}
+        {picking && <button onClick={cancel}>{hi?'बंद करें':'Cancel'}</button>}
       </div>
     </div>
     <div className="controls">
       {phase === 'ready' && <>
-        <button aria-label="Zoom in" onClick={() => { autoFit.current = false; mapRef.current?.zoomIn({ duration }) }}><Plus/></button>
-        <button aria-label="Zoom out" onClick={() => { autoFit.current = false; mapRef.current?.zoomOut({ duration }) }}><Minus/></button>
-        <button aria-label="Fit all locations" title="Fit all locations" onClick={() => fit(duration)}><LocateFixed/></button>
+        <button aria-label={hi?'बड़ा करें':'Zoom in'} onClick={() => { autoFit.current = false; mapRef.current?.zoomIn({ duration }) }}><Plus/></button>
+        <button aria-label={hi?'छोटा करें':'Zoom out'} onClick={() => { autoFit.current = false; mapRef.current?.zoomOut({ duration }) }}><Minus/></button>
+        {!citizen && <button aria-label="Fit all locations" title="Fit all locations" onClick={() => fit(duration)}><LocateFixed/></button>}
       </>}
-      <button title={streets ? 'Light map' : 'Street map'} aria-label={streets ? 'Light map' : 'Street map'}
-        aria-pressed={streets} onClick={() => retry(streets ? 'positron' : 'liberty')}><Layers/></button>
+      {!citizen && <button title={streets ? 'Light map' : 'Street map'} aria-label={streets ? 'Light map' : 'Street map'}
+        aria-pressed={streets} onClick={() => retry(streets ? 'positron' : 'liberty')}><Layers/></button>}
     </div>
     {phase !== 'ready' && <svg className="links" width="100%" height="100%" aria-hidden="true">
       {links.map(({properties: link}) => {
@@ -266,11 +269,11 @@ export default function AllocationMap({ data, selected, select, plan, alternativ
         {phase !== 'ready' && <b>{p.id}</b>}
       </button>
     })}
-    <div className="legend">
+    {!citizen && <div className="legend">
       <span><i/>Group</span><span><House/>Shelter</span>
       {!!plan?.unassigned && <span><i className="diamond"/>Unassigned</span>}
       {!!(plan ?? data.locked).accommodated && <span><b/>Straight line</span>}
       {alternative && <span><b className="alt"/>Alternative</span>}
-    </div>
+    </div>}
   </section>
 }

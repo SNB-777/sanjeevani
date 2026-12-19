@@ -59,7 +59,7 @@ def validate(case: Scenario, rows: Iterable[Assignment], source: str, force: For
         distance += group.size * metres(group, shelter)
     if seen != groups.keys() or (force is not None and force not in raw):
         raise ValueError("Missing group or forced placement")
-    if not set(case.confirmed).issubset(raw):
+    if not set(case.fixed).issubset(raw):
         raise ValueError("Confirmed placement changed")
     return Plan(raw, people, pending, distance, source)
 
@@ -68,7 +68,7 @@ def greedy(case: Scenario, force: Force | None = None) -> Plan:
     remaining = {s.id: s.available for s in case.shelters}
     rows: list[Assignment] = []
     # Reserve a required placement first, even for a later arrival.
-    fixed = dict(case.confirmed)
+    fixed = dict(case.fixed)
     if force:
         if force[0] in fixed and fixed[force[0]] != force[1]:
             raise ValueError("Cannot move a confirmed group")
@@ -119,7 +119,7 @@ def optimize(case: Scenario, force: Force | None = None, *, seconds_per_stage: f
     for shelter in case.shelters:
         model.add(sum(g.size * variables[g.id, shelter.id] for g in case.groups
                       if (g.id, shelter.id) in variables) <= shelter.available)
-    for placement in case.confirmed:
+    for placement in case.fixed:
         model.add(variables[placement] == 1)
     if force:
         model.add(variables[force] == 1)

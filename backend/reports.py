@@ -81,7 +81,7 @@ def ledger(case: Scenario, rows: list) -> list[Report]:
     reports = [parse_report(row) for row in rows]
     if len({r.id for r in reports}) != len(reports):
         raise ValueError("Duplicate report ID")
-    groups = {g.id for g in case.groups}
+    groups = {g.id for g in case.groups}.union(case.departed)
     if any(r.incident is not None and r.incident not in groups for r in reports):
         raise ValueError("Report references an unknown incident")
     roots = [r.incident for r in reports if r.status == "verified"]
@@ -113,7 +113,7 @@ def review(case: Scenario, reports: list[Report], rid: str, decision: dict) -> t
         if type(size) is not int or not 1 <= size <= 10000 or type(access) is not bool:
             raise ValueError("Resolve group size and step-free access")
         if action == "separate":
-            if len(case.groups) >= 64 or any(p.id == gid for p in (*case.groups, *case.shelters)):
+            if gid in case.departed or len(case.groups) >= 64 or any(p.id == gid for p in (*case.groups, *case.shelters)):
                 raise ValueError("A new incident requires a unique ID and space in the scenario")
             new = Group(gid, True, report.lat, report.lon, size, access, report.landmark)
             case = replace(case, groups=(*case.groups, new))
@@ -121,6 +121,9 @@ def review(case: Scenario, reports: list[Report], rid: str, decision: dict) -> t
         else:
             if not any(g.id == gid for g in case.groups):
                 raise ValueError("Unknown incident")
+            if gid in dict(case.arrived) and any(
+                    g.id == gid and (g.size, g.needs_access) != (size, access) for g in case.groups):
+                raise ValueError("Review with the shelter manager. Cannot change an arrived group.")
             case = replace(case, groups=tuple(
                 replace(g, size=size, needs_access=access) if g.id == gid else g for g in case.groups))
             updated = replace(report, status="linked", incident=gid)

@@ -7,6 +7,10 @@ import type { Report } from './reportState'
 import { pages, href, pageFromHash, subscribePage } from './session'
 import { Simulation, useSimulation } from './simulation'
 import type { Preset } from './simulation'
+import Citizen from './Citizen'
+import Manager from './Manager'
+import { portal } from './session'
+import type { Role } from './session'
 import Allocation from './Allocation'
 import { Reports } from './Reports'
 import Shelters from './Shelters'
@@ -28,21 +32,41 @@ function Brand() {
 const icons = {Overview: LayoutDashboard, Allocation: MapIcon, Reports: ClipboardList, Shelters: Building2, Activity}
 const readPage = () => pageFromHash(location.hash)
 
-function Coordinator({presets,name,restart}: {
+function RoleSwitcher({role,hindi=false}: {role:Role; hindi?:boolean}) {
+  const routes = {'Coordinator':href('Overview'), 'Citizen':portal.Citizen, 'Shelter manager':portal.Manager}
+  return <label className="role-switch" title="Demo roles only. No sign-in or access control.">
+    <span>{hindi ? 'डेमो भूमिका' : 'Demo role'}</span>
+    <select value={role} onChange={e=>{location.hash=routes[e.target.value as Role]}}>
+      <option value="Citizen">{hindi ? 'नागरिक' : 'Citizen'}</option>
+      <option value="Coordinator">{hindi ? 'समन्वयक' : 'Coordinator'}</option>
+      <option value="Shelter manager">{hindi ? 'आश्रय प्रबंधक' : 'Shelter manager'}</option>
+    </select>
+  </label>
+}
+
+function Workspace({presets,name,restart}: {
   presets: Record<string,Preset>; name:string; restart:(name:string) => void
 }) {
   const page = useSyncExternalStore(subscribePage, readPage)
   const simulation = useSimulation(presets[name], page)
-  const {counts,busy,error,setError} = simulation
+  const {counts,busy,error,setError,role} = simulation
+  const [hindi,setHindi] = useState(false)
+  const citizen = page === 'Citizen'
+  const hi = citizen && hindi
+  const coordinator = role === 'Coordinator'
+  const portalHeading = useRef<HTMLDivElement>(null)
   const [preference,setCompact] = useState<boolean>()
   const compact = preference ?? page === 'Allocation'
   const heading = useRef<HTMLHeadingElement>(null)
   const previous = useRef(page)
   useEffect(() => {
     document.title = page + ' · SANJEEVANI | Delhi simulation'
-    if (previous.current !== page) heading.current?.focus({preventScroll:true})
+    if (previous.current !== page) {
+      const target = coordinator ? heading : portalHeading
+      target.current?.focus({preventScroll:true})
+    }
     previous.current = page
-  }, [page])
+  }, [page,coordinator])
   function reset(key:string) {
     if (window.confirm('Start “' + key + '” from its original data? This discards edits, report decisions, placements and activity in this simulation.')) {
       simulation.invalidate()
@@ -50,7 +74,20 @@ function Coordinator({presets,name,restart}: {
     }
   }
   return <Simulation.Provider value={simulation}>
-    <div className={'shell ' + (compact ? 'compact ' : '') + 'on-' + page}>
+    <div className={'portal '+(citizen?'public':'management')} hidden={coordinator} lang={hi?'hi':'en'}>
+      <div className="portal-head" tabIndex={-1} ref={portalHeading}>
+        <Brand/>
+        <span>{hi ? 'दिल्ली · काल्पनिक अभ्यास' : 'Delhi simulation · Fictional data'}</span>
+        {citizen && <button className="language" onClick={()=>setHindi(v=>!v)}>{hi?'English':'हिन्दी'}</button>}
+        <RoleSwitcher role={role} hindi={hi}/>
+      </div>
+      {error && <div className="banner" role="alert">
+        {citizen ? hi ? 'विवरण जाँचें और फिर कोशिश करें।' : 'Check the fictional details and retry. Remove any contact information.' : error}
+        <button onClick={()=>setError('')} aria-label={hi?'बंद करें':'Dismiss'}><X/></button></div>}
+      <div hidden={!citizen} className="portal-body"><Citizen hindi={hindi}/></div>
+      <div hidden={page!=='Manager'} className="portal-body"><Manager/></div>
+    </div>
+    <div hidden={!coordinator} className={'shell ' + (compact ? 'compact ' : '') + 'on-' + page}>
       <div className="navigation">
         <Brand/>
         <nav aria-label="Coordinator">
@@ -74,6 +111,7 @@ function Coordinator({presets,name,restart}: {
           <Brand/>
           <h1 ref={heading} tabIndex={-1}>{page}</h1>
           <div className="notice"><FlaskConical/>Delhi simulation · Fictional data</div>
+          <RoleSwitcher role={role}/>
           <label className="picker"><span>Scenario</span>
             <select aria-label="Scenario" value={name} onChange={e=>reset(e.target.value)}>
               {Object.keys(presets).map(key=><option key={key}>{key}</option>)}
@@ -118,5 +156,5 @@ export default function App() {
     {error ? <><p>Cannot load scenarios. Check the Python server.</p>
       <button className="tool" onClick={()=>{setError(false);setRetry(v=>v+1)}}>Retry</button></> : <p>Loading scenarios…</p>}
   </div>
-  return <Coordinator key={epoch} presets={presets} name={name} restart={key=>{setName(key);setEpoch(v=>v+1)}}/>
+  return <Workspace key={epoch} presets={presets} name={name} restart={key=>{setName(key);setEpoch(v=>v+1)}}/>
 }

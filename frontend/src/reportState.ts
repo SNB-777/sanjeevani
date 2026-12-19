@@ -59,3 +59,18 @@ export async function extractDraft(text: string, synthetic: boolean): Promise<Dr
   if (!response.ok || !data.available || !data.draft) throw Error(data.error)
   return data.draft
 }
+
+export function reportReference(reports:Report[]) {
+  let id:string
+  do { id = 'R-' + crypto.randomUUID().slice(0,8).toUpperCase() }
+  while (reports.some(r=>r.id===id))
+  return id
+}
+
+export function simulationTime(count:number) {
+  return '20:' + String(15+count).padStart(2,'0')
+}
+
+export function canSubmit(reports:Report[], id:string) {
+  return reports.length < 15 && !reports.some(r=>r.id === id)
+}

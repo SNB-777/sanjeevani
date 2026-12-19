@@ -10,7 +10,7 @@ This fictional example illustrates why the order of decisions matters. Other arr
 
 ## Project status
 
-The local coordinator simulation for AWS Winter Hacks 2026 compares whole-group allocation methods, tests the value of an extra bed, and replans after a fictional shelter closes. All records and confirmations are synthetic and local to the current tab.
+The local three-role simulation for AWS Winter Hacks 2026 compares whole-group allocation methods, tests the value of an extra bed, and replans after a fictional shelter closes. All records and confirmations are synthetic and local to the current tab.
 
 ## Local setup
 
@@ -21,7 +21,7 @@ if (-not (Test-Path .\.venv\Scripts\python.exe)) { py -3.13 -m venv .venv }
 .\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
 .\.venv\Scripts\python.exe -m pip check
 .\.venv\Scripts\python.exe -m pytest -q
-node --test tests/report-state.mjs tests/coordinator.mjs
+node --test tests/report-state.mjs tests/coordinator.mjs tests/roles.mjs
 Set-Location frontend
 npm.cmd ci
 npm.cmd run lint
@@ -45,15 +45,37 @@ Open the URL printed by Vite (normally http://127.0.0.1:5173/). Vite proxies /ap
 
 ## Try the simulation
 
-The coordinator opens on **Overview**. The five hash routes work on a static host without rewrite rules. Use the navigation or browser Back and Forward within this tab to keep the same in-memory simulation, drafts and decisions. Loading a URL in a fresh tab starts a new simulation.
+The coordinator opens on **Overview**. The hash routes work on a static host without rewrite rules. Use the navigation or browser Back and Forward within this tab to keep the same in-memory simulation, drafts and decisions. Loading a URL in a fresh tab starts a new simulation.
 
 | Route | Workflow |
 | --- | --- |
+| `#/citizen/report` | Submit a fictional report with an English or Hindi interface. |
+| `#/manager/shelter` | Select a shelter, process stays, update beds and stock, and flag issues. |
 | `#/coordinator/overview` | Check verified demand, pending reports, placements and free beds. |
 | `#/coordinator/reports` | Add fictional observations, compare one candidate at a time and decide how to count each report. |
 | `#/coordinator/allocation` | Compare plans, inspect locations, edit groups and confirm or release placements. |
 | `#/coordinator/shelters` | Inspect deductions, edit capacity, add shelters, close or reopen them and review recovery. |
 | `#/coordinator/activity` | See completed actions in local time, newest first. This history is temporary and has no audit guarantees. |
+
+**Demo role** switches views in one browser tab. It provides no authentication or access control. Citizen, coordinator and manager views share one simulation and a temporary activity timeline.
+
+### Try all three roles
+
+1. Choose **Sudden shelter closure** for 14 usable beds. Switch to **Citizen**. Try the Hindi interface or choose the English garden gate example and use **Enter details manually**. Enter two people and select **Garden gate**. The optional map never requests device location.
+2. Confirm the summary and submit. Keep the generated reference. The simulated date is 18 December 2026. The clock starts at 20:15 plus one minute per existing report. The coordinator can adjust the time during report creation.
+3. Switch to **Coordinator**. The new pending report leaves verified demand at nine. In Reports choose **Keep separate** and explicitly verify group size and step-free access. For this example choose two people and No. In Allocation optimize, confirm and check the assignment by reference.
+4. Switch to **Shelter manager** and select the assigned demo shelter. Mark the reservation arrived, update stock and flag a fictional issue. In **Coordinator → Shelters** acknowledge the issue and resolve it when appropriate. Check **Activity** for the roles and changes.
+5. Return to the manager and record departure. The original reports remain in the inbox as resolved history.
+
+### Capacity and stock rules
+
+Proposals affect only the coordinator preview. Available beds in an open shelter equal capacity less external occupancy, external reservations, safety buffer, confirmed incoming people and arrived people. The solver fixes both incoming and arrived groups. Arrival moves a group between these sets. Departure removes it from demand and retires its ID until reset. With ten beds and two external occupants, a group of three gives 8 → 5 → 5 → 8 free beds through reservation, arrival and departure.
+
+Closure with people on site is blocked for human review. Bed changes with arrivals require explicit review and must fit all fixed groups. No automatic relocation occurs.
+
+Stock is fictional. With `n` equal to the first character code of the shelter ID, starting counts are `2 + n % 3` blankets, `3 + n % 2` meals and `1 + n % 2` first-aid kits. Only manual edits change quantities (whole numbers from 0 to 10,000). One blanket and one meal per incoming person is an illustrative planning assumption without field validation. Kits are inventory only. Shortages never affect allocation. One active issue per shelter can be raised, acknowledged and resolved locally.
+
+### Coordinator controls
 
 **Reset** and scenario changes ask before clearing edits, decisions, placements and activity. Refreshing clears them immediately. On **Allocation**, collapse the list to expand the map or switch between **List** and **Map** on a narrow screen. Select a location to open its details. Close the inspector with the × button or Escape.
 
@@ -71,7 +93,7 @@ Before running a plan, only confirmed placements count as accommodated. Beds fre
 - Choose **Accessibility constraint**. Only A has step-free access. G2 and G3 need it. Compare the arrival-order baseline with the optimized plan.
 - Choose **Sudden shelter closure**, run **Optimize**, then **Confirm placements**. Select A and click **Close shelter**. G1 stays confirmed at B. The revised plan proposes moving G2 and G3 to C. Review the changes before confirming. Select the closed shelter to reopen it.
 
-Available beds equal capacity less existing occupancy, reservations and safety buffer, or zero when closed. Inconsistent counts are rejected. Confirmations constrain placements and consume capacity only once. Enter occupancy excluding the simulation groups. An edit conflicting with a confirmation is rejected for review. **Release all** explicitly removes the scenario's placement constraints. Saved edits clear old proposals and explanations.
+Available beds equal capacity less existing occupancy, reservations and safety buffer, or zero when closed. Inconsistent counts are rejected. Confirmations constrain placements and consume capacity only once. Enter occupancy excluding the simulation groups. An edit conflicting with a confirmation is rejected for review. **Release incoming** removes unarrived reservations only. Saved edits clear old proposals and explanations.
 
 Each solver stage has a one-second budget. Only proven maximum coverage enables the distance stage. If a stage times out, the best independently validated plan so far is retained, including an eligible greedy fallback. Status is reported for each stage. Bed analysis runs sequentially under a shared three-second solver budget. A trial can also retain the original plan because increasing capacity keeps it feasible. If a proof is missing, the comparison shows the best known outcomes without a proven recommendation. Rendering, validation and fallback work can add time outside the solver budget.
 
@@ -110,13 +132,15 @@ The stateless demo accepts JSON bodies up to 8 KiB for allocation and extraction
 | POST | /api/reports/review | Snapshot, reports, report ID and explicit decision |
 | POST | /api/scenario | Validate a snapshot and recalculate distances and confirmed totals |
 | POST | /api/confirm | Snapshot and complete `assignments` |
+| POST | /api/stay | Snapshot, `shelter`, `group` and `action` of `arrive` or `depart` |
+| POST | /api/shelter | Current snapshot, revised `shelter` record and boolean `reviewed` |
 | POST | /api/close | Snapshot, `shelter` ID and optional previous `assignments` |
 | POST | /api/marginal | Snapshot for the one-bed analysis |
 | POST | /api/greedy | `{}` |
 | POST | /api/optimize | `{}` |
 | POST | /api/counterfactual | `{"group":"G1","shelter":"A","assignments":[["G1","B"],["G2","A"],["G3","A"]]}` |
 
-The frontend sends `scenario` with each POST. Include only `groups` in arrival order, `shelters`, and `confirmed` (a list of group and shelter ID pairs). Exclude computed distances and totals. The examples without `scenario` default to the original fixture. Use a complete assignment list for comparisons and confirmations, with JSON `null` for an unassigned group. The server validates constraints and recomputes totals from the submitted records. No shared state or identity is stored.
+The frontend sends `scenario` with each POST. Include `groups` in arrival order, `shelters`, `confirmed` and `arrived` (disjoint lists of group and shelter ID pairs), and `departed` (up to 256 retired IDs). Missing lifecycle lists default to empty. Exclude computed distances and totals. The examples without `scenario` default to the original fixture. Use a complete assignment list for comparisons and confirmations, with JSON `null` for an unassigned group. The server validates constraints and recomputes totals from the submitted records. The local API validates transitions against submitted snapshots. It has no persistent identity or cross-tab synchronization. Shared deployments will need authoritative snapshots and conditional writes.
 
 Report queue operations (add, analyze, review) require `scenario` and `reports`. Add uses `report`, analyze uses `id`, and review uses `id` and `decision`. A decision is either `{"action":"defer"}` or an explicit resolution such as `{"action":"link","incident":"I1","size":4,"needs_access":false}`. Use `separate` with a new incident ID to verify a distinct group.
 
@@ -126,9 +150,9 @@ Snapshots allow up to 64 groups and 32 shelters, subject to the applicable reque
 
 The frontend uses React, Vite, TypeScript, Tailwind CSS, Lucide React, Motion and MapLibre GL JS. The map defaults to Positron. The layers button switches to Liberty for additional street detail. Both use [OpenFreeMap](https://openfreemap.org/), [OpenMapTiles](https://openmaptiles.org/) and [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). They require network access and WebGL. A schematic and selectable lists remain available without the basemap. The Python environment includes Google OR-Tools, NumPy, scikit-learn and pytest. The frontend lockfile and the Windows Python requirements pin resolved versions.
 
-## Planned workflow
+## Simulation workflow
 
-1. A volunteer submits a fictional report. The coordinator reviews possible duplicates before counting demand.
+1. A citizen submits a fictional report. The coordinator reviews possible duplicates before counting demand.
 2. The coordinator compares nearest-first assignments with a plan that maximizes accommodation and then minimizes total person-distance.
 3. The coordinator can try a different assignment, inspect the trade-off and approve a plan.
 4. When shelter availability changes, the coordinator can review affected groups and recompute a plan.

@@ -6,6 +6,8 @@ export type Shelter = Point & {
 }
 export type Scenario = {
   confirmed: [string, string][]
+  arrived: [string, string][]
+  departed: string[]
   locked: Plan
   groups: Group[]
   shelters: Shelter[]
@@ -55,9 +57,9 @@ export async function request<T>(endpoint: string, body?: object, signal?: Abort
   return data
 }
 
-export type Snapshot = Pick<Scenario, 'groups' | 'shelters' | 'confirmed'>
-export function snapshot({groups, shelters, confirmed}: Scenario): Snapshot {
-  return { groups, shelters, confirmed }
+export type Snapshot = Pick<Scenario, 'groups' | 'shelters' | 'confirmed' | 'arrived' | 'departed'>
+export function snapshot({groups, shelters, confirmed, arrived, departed}: Scenario): Snapshot {
+  return { groups, shelters, confirmed, arrived, departed }
 }
 
 export type Marginal = {

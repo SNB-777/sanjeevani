@@ -1,14 +1,14 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import { request, snapshot, fmt } from './api'
 import type { Scenario, Snapshot, Result, Recovery, Marginal, Comparison } from './api'
-import { reviewedState } from './reportState'
+import { reviewedState, canSubmit } from './reportState'
 import type { Report, ReviewResponse, Analysis } from './reportState'
-import { complete, requestGate, startSession, totals, unchanged, inventory } from './session'
-import type { Action, Page } from './session'
+import { complete, requestGate, startSession, totals, unchanged, inventory, roleOf, updateOperations } from './session'
+import type { Action, Destination, Change } from './session'
 
 export type Preset = {data: Scenario; reports: Report[]}
 
-export function useSimulation(preset: Preset, page: Page) {
+export function useSimulation(preset: Preset, page: Destination) {
   const [session, setSession] = useState(() => startSession(preset.data, preset.reports))
   const [gate] = useState(requestGate)
   const [busy, setBusy] = useState('')
@@ -20,6 +20,8 @@ export function useSimulation(preset: Preset, page: Page) {
   const [rid, setRid] = useState('')
   const [matches, setMatches] = useState<Analysis>()
   const {data, result, reports} = session
+  const role = roleOf(page)
+  const [managed,setManaged] = useState(data.shelters[0]?.id ?? '')
   const assignments = result?.plan.assignments
 
   useEffect(() => () => gate.invalidate(), [gate])
@@ -62,21 +64,39 @@ export function useSimulation(preset: Preset, page: Page) {
       done()
       return
     }
-    if (reports.some(r => r.incident && !next.groups.some(g => g.id === r.incident))) {
+    if (reports.some(r => r.incident && !data.departed.includes(r.incident) && !next.groups.some(g => g.id === r.incident))) {
       setError('This incident has source reports. Keep it to preserve its review history.')
       return
     }
     const prior = data.shelters.find(s => s.id === id)
     const shelter = next.shelters.find(s => s.id === id)
+    if (data.arrived.some(([gid]) => {
+      const before = data.groups.find(g=>g.id===gid)
+      return before !== next.groups.find(g=>g.id===gid)
+    })) {
+      setError('An on-site group cannot be edited or removed. Review with the manager.')
+      return
+    }
+    if (shelter && (next.shelters.filter(s=>s.id===id).length>1 || next.groups.some(g=>g.id===id))) {
+      setError('This ID is already in use. Choose a unique ID.')
+      return
+    }
+    const editingShelter = shelter && prior && prior.open === shelter.open
+    let reviewed = false
     if (shelter && prior) {
-      const confirmed = inventory(session,prior).confirmed
+      const beds = inventory(session,prior)
+      if (beds.arrived) {
+        reviewed = window.confirm(beds.arrived+' people are on site at '+prior.name+'. Have you reviewed this change with the manager and accounted for everyone?')
+        if (!reviewed) return
+      }
+      const confirmed = beds.confirmed + beds.arrived
       if (!shelter.accessible && data.groups.some(g => g.needs_access &&
-        data.confirmed.some(([gid,sid]) => gid === g.id && sid === id))) {
-        setError('A confirmed group requires step-free access here. Release placements in Allocation before changing access.')
+        [...data.confirmed,...data.arrived].some(([gid,sid]) => gid === g.id && sid === id))) {
+        setError('Keep step-free access for on-site and incoming groups. Only incoming reservations can be released.')
         return
       }
       if (confirmed && shelter.capacity - shelter.occupied - shelter.reserved - shelter.buffer < confirmed) {
-        setError('Keep at least ' + confirmed + ' usable beds for confirmed groups, or release placements in Allocation first.')
+        setError('Keep at least ' + confirmed + ' usable beds for on-site and incoming groups. Only incoming reservations can be released.')
         return
       }
     }
@@ -89,21 +109,27 @@ export function useSimulation(preset: Preset, page: Page) {
       page:'Allocation', title: removed ? 'Group removed' : data.groups.some(g => g.id === id) ? 'Group updated' : 'Group created',
       detail: removed?.id ?? id,
     }
-    execute<Scenario>('scenario', {scenario: next}, value => {
-      install(value, action ?? event)
+    const payload = editingShelter ? {shelter,reviewed} : {scenario:next}
+    execute<Scenario>(editingShelter ? 'shelter' : 'scenario', payload, value => {
+      install(value, action ?? {...event,role})
       done()
     })
   }
 
   function reportAction(action: 'add'|'analyze'|'review', fields: object, done?: () => void) {
+    if (busy) return
+    if (action === 'add' && !canSubmit(reports,(fields as {report:Report}).report.id)) {
+      setError('Already submitted or the inbox is full.')
+      return
+    }
     execute<ReviewResponse>('reports/' + action, {reports, ...fields}, response => {
       const next = reviewedState(data, result, response)
       const id = response.id ?? rid
       const row = next.reports.find(r => r.id === id)
       const prior = reports.find(r => r.id === id)
       const changed = row && prior?.status !== row.status
-      const event: Action | undefined = changed ? {page:'Reports', title: {
-        pending:'Report submitted', linked:'Report linked', verified:'Incident verified', deferred:'Review deferred',
+      const event: Action | undefined = changed ? {role,page:'Reports', title: {
+        pending:role === 'Citizen' ? 'Citizen report submitted' : 'Report submitted', linked:'Report linked', verified:'Incident verified', deferred:'Review deferred',
       }[row.status], detail: row.id + (row.incident ? ' → ' + row.incident : '') + ' · ' + row.size + ' reported'} : undefined
       if (response.changed) clearInspection()
       if (action !== 'analyze') setSession(complete(session, {...next,
@@ -137,8 +163,12 @@ export function useSimulation(preset: Preset, page: Page) {
       save({...snapshot(data), shelters:data.shelters.map(item => item === s ? {...s, open:true} : item)}, id, () => {})
       return
     }
+    if (data.arrived.some(([,sid])=>sid===id)) {
+      setError('Closure blocked. People are on site. Review with the shelter manager. Record departures only when groups actually leave in the simulation.')
+      return
+    }
     execute<Recovery>('close', {shelter:id, assignments}, value => {
-      install(value.scenario, {page:'Shelters', title:'Shelter closed', detail:s.name + ' · ' +
+      install(value.scenario, {role,page:'Shelters', title:'Shelter closed', detail:s.name + ' · ' +
         value.report.people + ' affected · ' + value.report.preserved.length + ' groups preserved'}, value.result)
       setRecovery(value.report)
       setSelected(id)
@@ -146,7 +176,7 @@ export function useSimulation(preset: Preset, page: Page) {
   }
   function confirm() {
     execute<Scenario>('confirm', {assignments}, value =>
-      install(value, {page:'Allocation', title:'Placements confirmed', detail:value.locked.accommodated + ' people confirmed'}, {plan:value.locked}))
+      install(value, {page:'Allocation', title:'Reservations confirmed', detail:counts.proposed + ' people newly expected'}, {plan:value.locked}))
   }
   function release() {
     save({...snapshot(data), confirmed:[]}, '', () => {}, {
@@ -175,7 +205,31 @@ export function useSimulation(preset: Preset, page: Page) {
         detail:selected + ' at ' + shelter + ' · ' + value.alternative.plan.accommodated + ' placed'}))
     })
   }
-  return {session, page, ...session, counts:totals(session), busy, error, setError,
+  function changeOperations(id:string, change:Change) {
+    if (busy || (role === 'Shelter manager' && id !== managed)) return
+    try {
+      setError('')
+      setSession(updateOperations(session,id,change,role))
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Check this update.')
+    }
+  }
+  function stay(group:string, action:'arrive'|'depart') {
+    const g = data.groups.find(row=>row.id===group)
+    const s = data.shelters.find(row=>row.id===managed)
+    if (busy || !g || !s || role !== 'Shelter manager') return
+    const arrival = action === 'arrive'
+    if (!arrival && !window.confirm('Record departure for '+group+'? This ends its stay and removes it from active demand.')) return
+    execute<Scenario>('stay', {group,shelter:managed,action}, value=>{
+      const before = inventory(session,s).available
+      const event = {role,page:'Shelters' as const,title:arrival ? 'Arrival confirmed' : 'Departure recorded',
+        detail:s.name+' · '+group+' · '+g.size+' people · Free beds '+before+' → '+(arrival?before:before+g.size)}
+      if (arrival) setSession(complete(session,{data:value},event))
+      else install(value,event,value.locked.unassigned===0 ? {plan:value.locked} : undefined)
+    })
+  }
+  const counts = totals(session)
+  return {session, page, role, managed, setManaged, changeOperations, stay, ...session, counts, busy, error, setError,
     save, toggle, confirm, release, apply, analyze, run, why, comparison, analysis, recovery, clearInspection,
     selected, setSelected, rid, setRid, matches, inspect, reportAction, invalidate: gate.invalidate}
 }

@@ -4,7 +4,7 @@ import { motion } from 'motion/react'
 import { useCoordinator } from './simulation'
 import { LocationPicker } from './LocationPicker'
 import type { Scenario } from './api'
-import { extractDraft, pendingReport, type Draft, type Report, type Analysis } from './reportState'
+import { extractDraft, pendingReport, reportReference, simulationTime, type Draft, type Report, type Analysis } from './reportState'
 import type { Coordinates } from './Editor'
 
 const access = (v: boolean | null) => v === null ? 'Access unknown' : v ? 'Step-free required' : 'No step-free need'
@@ -178,6 +178,8 @@ function NewReport({ coords, picking, pick, add, busy, cancel }: {
   coords?: Coordinates; picking: boolean; pick: () => void; add: (r: object) => void
   busy: boolean; cancel: () => void
 }) {
+  const {reports} = useCoordinator()
+  const [reference] = useState(()=>reportReference(reports))
   const [text, setText] = useState('')
   const [fictional, setFictional] = useState(false)
   const [draft, setDraft] = useState<Draft>()
@@ -231,8 +233,8 @@ function NewReport({ coords, picking, pick, add, busy, cancel }: {
         </div><div>
         <h3>Report details</h3>
         <div className="pair">
-          <label>Report ID<input name="id" maxLength={20} required pattern="[A-Za-z0-9_\-]+"/></label>
-          <label>18 Dec · Time<input type="time" name="time" defaultValue="20:15" required/></label>
+          <label>Reference<input name="id" readOnly value={reference}/></label>
+          <label>18 Dec · Time<input type="time" name="time" defaultValue={simulationTime(reports.length)} required/></label>
         </div>
         <div className="pair" key={JSON.stringify(coords)}>
           <label>Latitude<input type="number" name="lat" step="any" min="-90" max="90" required defaultValue={coords?.lat}/></label>
@@ -249,6 +251,7 @@ function NewReport({ coords, picking, pick, add, busy, cancel }: {
           </div>
           <label>Landmark (optional){draft?.landmark && ' · AI'}<input name="landmark" maxLength={48}
             defaultValue={draft?.landmark ?? ''}/></label>
+          <details open={!!draft}><summary>Additional needs and counts</summary>
           <div className="pair">
             {(['children','elderly'] as const).map(k => <label key={k}>{k === 'children' ? 'Children' : 'Elderly'}
               {draft?.[k] != null && ' · AI'}<input type="number" name={k} min={0} max={10000}
@@ -259,7 +262,7 @@ function NewReport({ coords, picking, pick, add, busy, cancel }: {
             <Needs name="blankets" label="Blankets" value={draft?.blankets}/>
           </div>
           <label>Other needs{draft?.other_needs && ' · AI'}<input name="other_needs" maxLength={160}
-            defaultValue={draft?.other_needs ?? ''}/></label>
+            defaultValue={draft?.other_needs ?? ''}/></label></details>
         </div>
         <label><input type="checkbox" required name="confirmed" checked={confirmed} disabled={picking}
           onChange={e => setConfirmed(e.target.checked)}/> I confirm the coordinates and reviewed fictional details.</label>

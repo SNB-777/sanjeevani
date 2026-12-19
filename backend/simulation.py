@@ -22,19 +22,21 @@ def presets(original: Scenario) -> dict[str, Scenario]:
 
 
 def confirmed_plan(case: Scenario) -> Plan:
-    fixed = dict(case.confirmed)
+    fixed = dict(case.fixed)
     return validate(case, [(g.id, fixed.get(g.id)) for g in case.groups], "Confirmed")
 
 
 def confirm(case: Scenario, plan: Plan) -> Scenario:
     checked = validate(case, plan.assignments, "Current")
-    return replace(case, confirmed=tuple((g, s) for g, s in checked.assignments if s is not None))
+    return replace(case, confirmed=tuple((g, s) for g, s in checked.assignments if s is not None and (g, s) not in case.arrived))
 
 
 def close(case: Scenario, sid: str, previous: Plan | None = None) -> tuple[Scenario, Result, dict]:
     shelter = next((s for s in case.shelters if s.id == sid and s.open), None)
     if not shelter:
         raise ValueError("Choose an open shelter")
+    if any(dest == sid for _, dest in case.arrived):
+        raise ValueError("People are on site. Review with the manager before closure. Record only actual simulated departures.")
     before = validate(case, previous.assignments, "Previous") if previous else confirmed_plan(case)
     affected = [gid for gid, dest in before.assignments if dest == sid]
     revised = replace(case,
@@ -45,7 +47,7 @@ def close(case: Scenario, sid: str, previous: Plan | None = None) -> tuple[Scena
     return revised, result, {
         "shelter": shelter.name, "lost": shelter.available, "before": asdict(before),
         "affected": affected, "people": sum(g.size for g in case.groups if g.id in affected),
-        "preserved": revised.confirmed,
+        "preserved": revised.fixed,
         "reassigned": [(g, dest) for g, dest in result.plan.assignments if dest and old[g] != dest],
     }
 

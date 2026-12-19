@@ -44,6 +44,13 @@ class Scenario:
     groups: tuple[Group, ...]
     shelters: tuple[Shelter, ...]
     confirmed: tuple[tuple[str, str], ...] = ()
+    arrived: tuple[tuple[str, str], ...] = ()
+    departed: tuple[str, ...] = ()
+
+    @property
+    def fixed(self) -> tuple[tuple[str, str], ...]:
+        """Incoming and on-site groups each occupy one slot in the solver."""
+        return self.confirmed + self.arrived
 
 
 def check_confirmations(case: Scenario) -> None:
@@ -51,7 +58,7 @@ def check_confirmations(case: Scenario) -> None:
     shelters = {s.id: s for s in case.shelters}
     seen = set()
     used = {s.id: 0 for s in case.shelters}
-    for gid, sid in case.confirmed:
+    for gid, sid in case.fixed:
         if gid not in groups or sid not in shelters or gid in seen:
             raise ValueError("Review missing or duplicate confirmed group or shelter")
         seen.add(gid)
@@ -63,7 +70,7 @@ def check_confirmations(case: Scenario) -> None:
 
 
 def parse_scenario(data: Any) -> Scenario:
-    if not isinstance(data, dict) or set(data) - {"confirmed"} != {"groups", "shelters"}:
+    if not isinstance(data, dict) or set(data) - {"confirmed", "arrived", "departed"} != {"groups", "shelters"}:
         raise ValueError("Expected groups and shelters")
     seen = set()
     for key, cls, limit in [("groups", Group, 64), ("shelters", Shelter, 32)]:
@@ -97,16 +104,25 @@ def parse_scenario(data: Any) -> Scenario:
                 minimum = 1 if field == "size" else 0
                 if type(value) is not kind or (kind is int and not minimum <= value <= 10000):
                     raise ValueError(f"Invalid {field}")
-    locks = data.get("confirmed", [])
-    if not isinstance(locks, list) or not all(
-        isinstance(pair, list) and len(pair) == 2 and all(isinstance(v, str) for v in pair)
-        for pair in locks
-    ):
-        raise ValueError("Invalid confirmations")
+
+    def placements(key):
+        rows = data.get(key, [])
+        if not isinstance(rows, list) or not all(
+            isinstance(pair, list) and len(pair) == 2 and all(isinstance(v, str) for v in pair)
+            for pair in rows
+        ):
+            raise ValueError("Invalid confirmations or arrivals")
+        return tuple((gid, sid) for gid, sid in rows)
+
+    departed = data.get("departed", [])
+    if (not isinstance(departed, list) or len(departed) > 256 or
+            any(not isinstance(g, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,24}", g) for g in departed)
+            or len(set(departed)) != len(departed) or seen.intersection(departed)):
+        raise ValueError("Departed IDs must stay unique and outside active demand")
     scenario = Scenario(
         tuple(Group(**g) for g in data["groups"]),
         tuple(Shelter(**{"name": "Shelter " + s["id"], **s}) for s in data["shelters"]),
-        tuple((gid, sid) for gid, sid in locks),
+        placements("confirmed"), placements("arrived"), tuple(departed),
     )
     for shelter in scenario.shelters:
         if shelter.occupied + shelter.reserved + shelter.buffer > shelter.capacity:

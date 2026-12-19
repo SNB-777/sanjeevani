@@ -41,7 +41,7 @@ function Queue({ data, result, selected, select, add, disabled }: View & {
             {g.needs_access && <Accessibility aria-label="Step-free"/>}</b>
           <small>{g.label && g.id.length > 4 && g.id + ' · '}
             {(g.label || g.id.length > 4) && g.size + (g.size === 1 ? ' person · ' : ' people · ')}
-            {sid === null ? 'Unassigned' : sid ? (fixed ? 'Confirmed' : 'Proposed') : 'Awaiting placement'}
+            {sid === null ? 'Unassigned' : sid ? (fixed ? data.arrived.some(([id])=>id===g.id) ? 'Arrived' : 'Incoming' : 'Proposed') : 'Awaiting placement'}
             {changed && ' · Changed'}</small>
         </span>
         {sid === null ? <span className="flag"><CircleAlert/>Review</span>
@@ -88,7 +88,7 @@ function Inspector({ data, result, selected, select, comparison, why, busy, edit
         (group?.size === 1 ? '1 person' : group?.size + ' people')}</h2>
       <p className="coords"><MapPin size={14}/>{point.lat.toFixed(4)}°, {point.lon.toFixed(4)}°</p>
       <div className="inline-tools">
-        <button className="tool" disabled={busy} onClick={() => edit({kind: group ? 'group' : 'shelter', id: selected})}>
+        <button className="tool" disabled={busy || data.arrived.some(([id])=>id===selected)} onClick={() => edit({kind: group ? 'group' : 'shelter', id: selected})}>
           Edit {group ? 'group' : 'shelter'}</button>
         {shelter && <button className="tool" disabled={busy} onClick={toggle}>
           {shelter.open ? 'Close shelter' : 'Reopen shelter'}</button>}
@@ -99,7 +99,7 @@ function Inspector({ data, result, selected, select, comparison, why, busy, edit
         {group.label && <div><dt>Group size</dt><dd>{group.size}</dd></div>}
         <div><dt>Access needs</dt><dd>{group.needs_access ? 'Step-free' : 'None specified'}</dd></div>
         <div><dt>Assignment</dt><dd className={sid === null ? 'red' : sid ? 'green' : ''}>
-          {sid === null ? 'Review needed' : sid ? (fixed ? 'Confirmed · ' : 'Proposed · ') + sid : 'Pending'}</dd></div>
+          {sid === null ? 'Review needed' : sid ? (fixed ? data.arrived.some(([id])=>id===selected) ? 'Arrived · ' : 'Incoming · ' : 'Proposed · ') + sid : 'Pending'}</dd></div>
       </dl>
       <h3>Straight-line distances</h3>
       {data.shelters.map(s => <button className={'distance ' + (s.id === sid ? 'green' : '')} key={s.id} onClick={() => select(s.id)}>
@@ -151,7 +151,7 @@ function Results({ data, result, busy, run, editing, confirm, release }: {
     : result.distance_status === 'OPTIMAL' && result.coverage_status === 'OPTIMAL' ? 'Proven optimal' : 'Best found'
   return <footer>
     <div className="outcome" aria-live="polite">
-      <div><span>{counts.proposed ? counts.confirmed ? 'Placed incl. proposed' : 'Proposed' : 'Confirmed'}</span><strong key={plan.accommodated} className="green">{plan.accommodated}<em> / {total}</em></strong></div>
+      <div><span>{counts.proposed ? counts.confirmed || data.arrived.length ? 'Placed incl. proposed' : 'Proposed' : data.arrived.length ? 'On site + incoming' : 'Confirmed'}</span><strong key={plan.accommodated} className="green">{plan.accommodated}<em> / {total}</em></strong></div>
       <div><span>Awaiting</span><strong className={result && plan.unassigned ? 'red' : ''}>{total - plan.accommodated}</strong></div>
       <div><span>Beds free</span><strong>{beds}</strong></div>
       <div className="average"><span>Avg. straight line</span><strong>{avg}</strong></div>
@@ -162,19 +162,19 @@ function Results({ data, result, busy, run, editing, confirm, release }: {
         </summary>
         <div>
           <h3>{counts.phase}</h3>
-          <p>{counts.confirmed} confirmed · {counts.proposed} proposed</p>
+          <p>{counts.confirmed} incoming · {data.arrived.length} groups on site · {counts.proposed} proposed</p>
           <p>{total} {total === 1 ? 'person' : 'people'} · {plan.accommodated} accommodated</p>
           <p>Mean straight-line distance per accommodated person · {avg}</p>
           <p>Total · {fmt(plan.person_metres)} person-metres</p>
           {base && <p>Nearest First · {base.accommodated} placed · {fmt(base.person_metres)} person-metres.
             Change of {signed(plan.accommodated - base.accommodated)} people and {signed(plan.person_metres - base.person_metres)} person-metres.</p>}
           {optimized && result && <><p>CP-SAT · {plan.source}</p><Proof result={result}/></>}
-          {!result && <p>Only confirmed placements count until you run a plan.</p>}
+          {!result && <p>Only incoming and on-site groups count until you run a plan.</p>}
         </div>
       </details>
     </div>
     {!editing && total > 0 && <div className="actions">
-      {data.confirmed.length > 0 && <button className="tool" disabled={!!busy} onClick={release}>Release all ({data.confirmed.length})</button>}
+      {data.confirmed.length > 0 && <button className="tool" disabled={!!busy} onClick={release}>Release incoming ({data.confirmed.length})</button>}
       <button className="tool" aria-pressed={!!result && !optimized && plan.source !== 'Confirmed'} disabled={!!busy} onClick={() => run('greedy')}><Route/>Nearest First</button>
       {confirm ? <button className="tool filled" disabled={!!busy} onClick={confirm}><Check/>Confirm placements</button> :
         <button className="tool filled" disabled={!!busy} onClick={() => run('optimize')}><Workflow/>Optimize</button>}

@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from . import report_api
+from .stays import transition, update_shelter
 from .allocation import Plan, counterfactual, greedy, optimize, validate
 from .scenario import Scenario, metres, parse_scenario
 from .simulation import close, confirm, confirmed_plan, marginal, presets
@@ -41,6 +42,10 @@ def calculate(path: str, payload: dict) -> dict:
         updated, response = report_api.operate(path, case, payload)
         return {**response, "scenario": snapshot(updated)}
     case = parse_scenario(payload.pop("scenario")) if "scenario" in payload else DEMO
+    if path == "/api/stay" and set(payload) == {"shelter", "group", "action"}:
+        return snapshot(transition(case, **payload))
+    if path == "/api/shelter" and set(payload) == {"shelter", "reviewed"}:
+        return snapshot(update_shelter(case, **payload))
     if path == "/api/counterfactual" and set(payload) == {"group", "shelter", "assignments"}:
         gid, sid = payload["group"], payload["shelter"]
         if not isinstance(gid, str) or not isinstance(sid, str):
@@ -81,7 +86,7 @@ def dispatch(method: str, path: str, body: bytes) -> tuple[int, dict[str, Any]]:
             return 200, {name: snapshot(case) for name, case in PRESETS.items()}
     if method != "POST" or path not in (
         "/api/scenario", "/api/greedy", "/api/optimize", "/api/counterfactual",
-        "/api/close", "/api/confirm", "/api/marginal", "/api/reports/extract", *report_api.ROUTES,
+        "/api/close", "/api/stay", "/api/shelter", "/api/confirm", "/api/marginal", "/api/reports/extract", *report_api.ROUTES,
     ):
         return 404, {"error": "Unknown endpoint"}
     try:
