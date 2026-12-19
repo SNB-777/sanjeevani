@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import type { Scenario, Snapshot, Point, Group, Shelter } from './api'
 import { snapshot } from './api'
 
@@ -11,12 +12,16 @@ export default function Editor({ data, edit, save, cancel, pick, picking, coords
   const group = edit.kind === 'group'
   const g = data.groups.find(r => r.id === edit.id)
   const s = data.shelters.find(r => r.id === edit.id)
-  const point = coords ?? g ?? s
+  // Another page can change this record while this draft stays mounted.
+  const [initial] = useState(g ?? s)
+  const stale = initial && JSON.stringify(initial) !== JSON.stringify(g ?? s)
+  const point = coords ?? initial
   const locked = g && data.confirmed.some(([id]) => id === g.id)
   const count = data.groups.length + (g ? 0 : 1)
   const order = g ? data.groups.indexOf(g) + 1 : count
 
   function submit(form: FormData) {
+    if (stale) return
     const id = String(form.get('id'))
     const num = (key: string) => Number(form.get(key))
     const base = { id, synthetic: true as const, lat: num('lat'), lon: num('lon') }
@@ -39,6 +44,7 @@ export default function Editor({ data, edit, save, cancel, pick, picking, coords
     <h2>{edit.id ? 'Edit' : 'Add'} {edit.kind}</h2>
     <p className="sub">Fictional records only. No personal details.</p>
     <form onSubmit={e => { e.preventDefault(); submit(new FormData(e.currentTarget)) }}>
+      {stale && <p className="alert" role="alert">This record changed on another page. Cancel and reopen it to edit the latest values.</p>}
       <fieldset disabled={busy}>
         <label>Unique ID<input name="id" required readOnly={!!edit.id} defaultValue={edit.id}
           maxLength={24} pattern="[A-Za-z0-9_\-]+" title="Letters, digits, hyphens or underscores"/></label>
@@ -66,11 +72,11 @@ export default function Editor({ data, edit, save, cancel, pick, picking, coords
           {!s && <label><input type="checkbox" name="open" defaultChecked/> Open</label>}
         </>}
         <div className="pair">
-          <button className="tool filled" type="submit">Save {edit.kind}</button>
+          <button className="tool filled" type="submit" disabled={!!stale}>Save {edit.kind}</button>
           <button className="tool" type="button" onClick={cancel}>Cancel</button>
         </div>
         {locked && <p className="hint">Release confirmations before removing this group.</p>}
-        {g && !locked && <button type="button" className="tool red" onClick={() =>
+        {g && !locked && !stale && <button type="button" className="tool red" onClick={() =>
           save({...snapshot(data), groups: data.groups.filter(r => r !== g)}, '')}>Remove group</button>}
       </fieldset>
     </form>

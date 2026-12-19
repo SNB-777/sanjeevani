@@ -21,7 +21,7 @@ if (-not (Test-Path .\.venv\Scripts\python.exe)) { py -3.13 -m venv .venv }
 .\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
 .\.venv\Scripts\python.exe -m pip check
 .\.venv\Scripts\python.exe -m pytest -q
-node --test tests/report-state.mjs
+node --test tests/report-state.mjs tests/coordinator.mjs
 Set-Location frontend
 npm.cmd ci
 npm.cmd run lint
@@ -45,7 +45,17 @@ Open the URL printed by Vite (normally http://127.0.0.1:5173/). Vite proxies /ap
 
 ## Try the simulation
 
-The **Allocation** tab shows the current plan. **Reports** opens the review queue. Use the sidebar control to expand the map, or switch between **List** and **Map** on a narrow screen. Select a location to open its details. Close the inspector with the × button or Escape.
+The coordinator opens on **Overview**. The five hash routes work on a static host without rewrite rules. Use the navigation or browser Back and Forward within this tab to keep the same in-memory simulation, drafts and decisions. Loading a URL in a fresh tab starts a new simulation.
+
+| Route | Workflow |
+| --- | --- |
+| `#/coordinator/overview` | Check verified demand, pending reports, placements and free beds. |
+| `#/coordinator/reports` | Add fictional observations, compare one candidate at a time and decide how to count each report. |
+| `#/coordinator/allocation` | Compare plans, inspect locations, edit groups and confirm or release placements. |
+| `#/coordinator/shelters` | Inspect deductions, edit capacity, add shelters, close or reopen them and review recovery. |
+| `#/coordinator/activity` | See completed actions in local time, newest first. This history is temporary and has no audit guarantees. |
+
+**Reset** and scenario changes ask before clearing edits, decisions, placements and activity. Refreshing clears them immediately. On **Allocation**, collapse the list to expand the map or switch between **List** and **Map** on a narrow screen. Select a location to open its details. Close the inspector with the × button or Escape.
 
 Before running a plan, only confirmed placements count as accommodated. Beds free excludes occupancy, reservations, buffers and placements in the displayed plan. Average straight-line distance divides person-metres by accommodated people. Open the plan status for totals and solver details. Solid lines show the current placements. Dashed amber lines show changed placements in a **Why this shelter?** comparison.
 
@@ -67,7 +77,7 @@ Each solver stage has a one-second budget. Only proven maximum coverage enables 
 
 ### Optional Gemini draft
 
-In **Reports → + Fictional report**, type a synthetic observation in English, Hindi or Hinglish. Only check the fictional-data consent box and press **Analyze report** if the text can be sent to Google. Review AI labels, resolve uncertain counts, pick or enter coordinates and confirm. The new report enters duplicate review as pending. Manual entry works without Gemini.
+In **Reports → New report**, type a synthetic observation in English, Hindi or Hinglish. Only check the fictional-data consent box and press **Analyze report** if the text can be sent to Google. Review AI labels, resolve uncertain counts, pick or enter coordinates and confirm. The new report enters duplicate review as pending. Manual entry works without Gemini.
 
 The backend reads `GEMINI_API_KEY` and `GEMINI_MODEL` (exactly `gemini-3.5-flash-lite`) at inference time from the process environment or ignored `backend/.env`. Never use Vite variables for credentials. Set `$env:SANJEEVANI_AI = 'off'` before starting Python to disable inference. See [AI extraction and live checks](docs/ai-extraction.md).
 
@@ -75,10 +85,10 @@ The backend reads `GEMINI_API_KEY` and `GEMINI_MODEL` (exactly `gemini-3.5-flash
 
 Choose **Duplicate reports**. The [fictional observations](data/reports.json) are independent of the training generator. Their reported sizes sum to 16. Two already verified incidents account for seven people. Pending and deferred reports remain in the queue without adding demand.
 
-1. Select R2. Compare the observations and evidence in the review panel. R1 and R2 describe one group. R3 is a different nearby group that the model also flags.
-2. Under **Coordinator decision**, link R2 to I1. Resolve its size as four and step-free access as No. Defer R4 while its conflicting size and access requirement remain uncertain. Run **Optimize verified groups**. All seven verified people fit.
+1. Open **Reports** and select R2. Use **Compare with** to switch candidates. R1 and R2 describe one group. R3 is a different nearby group that the model also flags.
+2. Under **Coordinator decision**, link R2 to I1. Resolve its size as four and step-free access as No. Defer R4 while its conflicting size and access requirement remain uncertain. Open **Allocation** and run **Optimize**. All seven verified people fit.
 3. To simulate a counting error, reset the preset, select R2 and **Keep separate** with four people and step-free access No. Optimize again. Demand rises to 11 and the intact-group constraint leaves three people unassigned, including the genuinely distinct group.
-4. Reset to restore the demo. In any scenario, open **Reports** and use **+ Fictional report** to enter an observation. Use only fictional text and locations. Never enter personal information.
+4. Reset to restore the demo. In any scenario, open **Reports** and use **New report** to enter an observation. Use only fictional text and locations. Never enter personal information.
 
 The review score only prioritizes candidates. Linking keeps the source reports and requires an explicit verified size and access choice. Existing scenario groups also count as verified incidents. Approved changes to verified demand invalidate allocation results. Review history is local to the current tab and is discarded on reset, refresh or scenario switch.
 

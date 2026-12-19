@@ -44,14 +44,14 @@ export function Closure({ report, result, dismiss }: {
     <h2>Closure review</h2>
     <p className="alert">{report.shelter} closed · {report.lost} available beds → 0</p>
     <div className="trial">
-      <b>{people} people affected</b><p>{affected.join(', ') || 'No groups affected'}</p>
-      <h3>Confirmed and preserved ({preserved.length})</h3>{list(preserved)}
-      <h3>Proposed placements ({reassigned.length})</h3>{list(reassigned)}
-      <h3>Before → revised</h3>
+      <div><b>{people} people affected</b><p>{affected.join(', ') || 'No groups affected'}</p>
+      <h3>Confirmed and preserved ({preserved.length})</h3>{list(preserved)}</div>
+      <div><h3>Proposed placements ({reassigned.length})</h3>{list(reassigned)}</div>
+      <div><h3>Before → revised</h3>
       <p>Placed · {before.accommodated} → {result.plan.accommodated}</p>
       <p>Awaiting · {before.unassigned} → {result.plan.unassigned}</p>
       <p>Person-m · {fmt(before.person_metres)} → {fmt(result.plan.person_metres)}</p>
-      <Proof result={result}/>
+      <Proof result={result}/></div>
       <button className="tool" onClick={dismiss}>Inspect placements</button>
     </div>
   </aside>
