@@ -7,23 +7,7 @@ import pytest
 
 from backend import extraction, lambda_handler as gateway
 from backend.api import dispatch
-
-
-def event(endpoint, payload=None, *, encoded=False):
-    method = "GET" if payload is None else "POST"
-    path = "/api/" + endpoint
-    request = {"version": "2.0", "routeKey": "ANY /api/{proxy+}", "rawPath": path,
-               "rawQueryString": "demo=true", "queryStringParameters": {"demo": "true"},
-               "headers": {"host": "simulation.example", "accept": "application/json"},
-               "requestContext": {"stage": "$default", "requestId": "fixture-1",
-                                  "http": {"method": method, "path": path, "protocol": "HTTP/1.1",
-                                           "sourceIp": "192.0.2.1", "userAgent": "test"}},
-               "isBase64Encoded": encoded}
-    if payload is not None:
-        request["headers"]["Content-Type"] = "application/json; charset=UTF-8"
-        text = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
-        request["body"] = base64.b64encode(text.encode()).decode() if encoded else text
-    return request
+from infrastructure.lambda_smoke import event, raw
 
 
 def invoke(request, status=200):
@@ -43,10 +27,6 @@ def compare(endpoint, payload=None, *, encoded=False, status=200):
     result = invoke(request, status)
     assert code == status and result == json.loads(json.dumps(expected))
     return result
-
-
-def raw(case):
-    return {k: case[k] for k in ("groups", "shelters", "confirmed", "arrived", "departed")}
 
 
 def test_reference_and_what_if():

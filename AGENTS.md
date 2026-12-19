@@ -8,6 +8,8 @@ Use fictional reports and shelters. Label the simulation in every view. Never re
 
 ## Working agreements
 
+Read [AWS context](docs/AWS_CONTEXT.md), [architecture](docs/ARCHITECTURE.md) and the [execution plan](docs/EXECUTION_PLAN.md) before deployment work. The operator verified private Lambda deployment in P06.2A. Public release requires separate review. The operator runs cloud commands personally.
+
 - Keep changes focused on the requested milestone. Preserve existing work. Explain the important decisions in plain language and report commands run, results, and anything unverified.
 - Work inside this repository. Leave external feasibility experiments separate. Record genuine development history and credit third-party code, data, libraries and AI tools in the submission materials.
 - Use the project virtual environment with Python 3.13. Target Windows PowerShell 5.1 for local instructions. Keep Python dependencies reproducible and commit the frontend lockfile. Avoid requiring Docker for everyday development.
@@ -17,7 +19,7 @@ Use fictional reports and shelters. Label the simulation in every view. Never re
 ## Architecture
 
 - Use React, Vite, TypeScript and Tailwind for the frontend, MapLibre GL JS with attributed OpenFreeMap tiles for the map, and small Python modules behind a Lambda handler.
-- Separate domain logic from AWS calls. Target API Gateway, Lambda and DynamoDB in Mumbai (ap-south-1). Prefer a static frontend build. Bedrock access is unconfirmed. The core workflow must work without it.
+- Separate domain logic from AWS calls. Target API Gateway, Lambda and DynamoDB in Mumbai (ap-south-1). Prefer a static frontend build. Bedrock is excluded. Keep cloud Gemini disabled for the private Lambda milestone.
 - Bound request sizes and solver time. For shared state, condition approval on the version used to generate the plan. Reject stale changes, refresh and replan. Avoid counting confirmed beds twice.
 - Keep the first end-to-end workflow small. Defer supply logistics, 3D rendering, autonomous dispatch and production accounts.
 

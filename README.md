@@ -159,7 +159,7 @@ The frontend uses React, Vite, TypeScript, Tailwind CSS, Lucide React, Motion an
 
 ## AWS deployment preparation
 
-The [deployment guide](docs/deployment.md) covers the HTTP API v2 Lambda handler, hash-pinned Linux ZIP build, permissions, verification and future DynamoDB design. Local adapter tests run in the normal Python suite. The ZIP still needs a Linux and cloud smoke test. The demo remains stateless on the server, and Gemini is disabled by default on Lambda.
+The [deployment guide](docs/deployment.md) covers the HTTP API v2 Lambda handler, hash-pinned Linux ZIP build, permissions, verification and future DynamoDB design. Local adapter tests run in the normal Python suite. The operator passed all 15 checks in one [private Lambda smoke batch](docs/AWS_CONTEXT.md#verified-private-batch) on synthetic fixtures. Browser access to the cloud API remains pending. The demo remains stateless on the server, and Gemini is disabled by default on Lambda.
 
 ## Scope
 

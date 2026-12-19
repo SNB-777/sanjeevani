@@ -1,6 +1,6 @@
 # SANJEEVANI deployment guide
 
-P06.1 prepares a synthetic simulation for Mumbai (`ap-south-1`). No cloud resources have been provisioned. Shared sessions and authentication remain future work.
+P06.1 prepares a synthetic simulation for Mumbai (`ap-south-1`). The current [private Lambda procedure](AWS_CONTEXT.md) uses direct ZIP upload by the operator. The operator verified the deployed ZIP in [one private smoke batch](AWS_CONTEXT.md#verified-private-batch). Shared sessions and authentication remain future work.
 
 ## Local build
 
@@ -58,7 +58,9 @@ Send a raw `scenario` with ordered groups, shelters, confirmed and arrived pairs
 
 Expect JSON with no-store, 400 for malformed bodies or fields, 404 for unknown routes, 405 for unsupported methods, 413 for size, 415 for content type and generic 500 on unexpected exceptions. Extraction can return 429, 502, 503 or 504.
 
-## Proposed deployment
+## Future release options
+
+The following checklist requires a separate release decision. The private milestone creates only one function. It excludes S3, versions, aliases, public access, hosting and infrastructure changes.
 
 1. Obtain cost and scope approval. Budget for Lambda duration and requests, HTTP API traffic, logs, S3, CDN transfer and future provider usage. Set a cost alert, log retention, route throttling and concurrency ceiling. Avoid provisioned concurrency, a VPC and NAT for this demo.
 2. Create a private encrypted artifact bucket in Mumbai with Block Public Access and lifecycle expiry. Upload the ZIP under a digest-specific key. Record version and digest. Keep it separate from static assets.
