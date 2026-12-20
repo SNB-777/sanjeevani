@@ -12,7 +12,7 @@ Use the [architecture](ARCHITECTURE.md) to separate demonstrated behavior from p
 | Hosted demo | Verified by owner | Manual Amplify ZIP deployment, production CORS and hosted optimization. |
 | P06.3B packaging | Local checks | [ZIP workflow](deployment.md#amplify-hosting). No cloud changes. |
 | P06.4A | Local only | [SQLite and three browser contexts](P06_4A.md). Isolated roles, expiry, conditional writes and last-bed races. |
-| P06.4B | Pending approval | Resolve SDK dependency alignment, protect creation, check live contention and verify deployed devices. |
+| P06.4B | Verified by owner | [Live shared workflow](AWS_CONTEXT.md), concurrency and persistence. |
 
 ## Private acceptance sequence
 

@@ -1,3 +1,4 @@
+import {cloud} from './api'
 import {useState} from 'react'
 import type {Sharing} from './shared'
 
@@ -18,11 +19,11 @@ export default function SharingBar({link,name}:{link:Sharing;name:string}) {
           }}>Copy invitation</button>
         </div></details>}
       <button disabled={!!busy} onClick={()=>{if(confirm('Leave and forget access on this tab? Save needed invitations first.')) link.leave()}}>Leave</button>
-    </> : <details><summary>Share simulation</summary>
-      <div>Starts from the selected preset. Save your coordinator invitation before leaving.
-        <button disabled={!!busy} onClick={()=>link.start(name)}>Create shared session</button>
-        <form onSubmit={e=>{e.preventDefault();void link.start(undefined,String(new FormData(e.currentTarget).get('invite'))); e.currentTarget.reset()}}>
-          <input name="invite" type="password" autoComplete="off" placeholder="Private invitation" required/>
+    </> : <details><summary>{cloud ? 'Join simulation' : 'Share simulation'}</summary>
+      <div>{cloud ? 'Enter the private invitation provided by the simulation owner.' : <>Starts from the selected preset. Save your coordinator invitation before leaving.
+        <button disabled={!!busy} onClick={()=>link.start(name)}>Create shared session</button></>}
+        <form method="post" autoComplete="off" onSubmit={e=>{e.preventDefault();void link.start(undefined,String(new FormData(e.currentTarget).get('invite'))); e.currentTarget.reset()}}>
+          <input name="invite" maxLength={68} type="password" autoComplete="off" placeholder="Private invitation" required/>
           <button disabled={!!busy}>Join</button>
         </form>
       </div>

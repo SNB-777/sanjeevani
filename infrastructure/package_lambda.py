@@ -29,7 +29,7 @@ def digest(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def download():
+def download(*, dest=None, locks=None, offline=False):
     subprocess.run([
         sys.executable, "-m", "pip", "--isolated", "--disable-pip-version-check",
         "--no-cache-dir", "--no-input", "--timeout", "60",
@@ -37,16 +37,18 @@ def download():
         "--only-binary=:all:", "--platform", "manylinux_2_28_x86_64",
         "--platform", "manylinux2014_x86_64", "--python-version", "3.13",
         "--implementation", "cp", "--abi", "cp313", "--require-hashes",
-        "-r", str(LOCK), "--dest", str(WHEELS),
-    ], check=True, env={**os.environ, "TMP": str(BUILD), "TEMP": str(BUILD),
+        *(["--no-index", "--find-links", str(dest)] if offline else []),
+        *(arg for lock in (locks or [LOCK]) for arg in ("-r", str(lock))),
+        "--dest", str(dest or WHEELS),
+    ], check=True, env={**os.environ, "TMP": str(dest or BUILD), "TEMP": str(dest or BUILD),
                         "PIP_CONFIG_FILE": os.devnull})
 
 
-def locked_wheels():
-    for line in LOCK.read_text(encoding="ascii").splitlines():
+def locked_wheels(lock=None, folder=None):
+    for line in (lock or LOCK).read_text(encoding="ascii").splitlines():
         pin, expected = line.split(" --hash=sha256:")
         prefix = pin.replace("-", "_").replace("==", "-") + "-"
-        candidates = list(WHEELS.glob(prefix + "*.whl"))
+        candidates = list((folder or WHEELS).glob(prefix + "*.whl"))
         if len(candidates) != 1 or digest(candidates[0]) != expected:
             raise ValueError(f"Expected one verified wheel for {pin}")
         wheel = candidates[0]
@@ -150,6 +152,8 @@ def main():
     args = parser.parse_args()
     if sys.version_info[:2] != (3, 13):
         parser.error("Use the project Python 3.13 environment")
+    if (ROOT / "backend/cloud_sessions.py").exists():
+        parser.error("Use python -m infrastructure.package_candidate. Preserve the original rollback ZIP.")
     WHEELS.mkdir(parents=True, exist_ok=True)
     if not args.offline:
         download()

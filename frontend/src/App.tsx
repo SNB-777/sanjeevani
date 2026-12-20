@@ -165,8 +165,8 @@ export default function App() {
     {error ? <><p>Cannot load scenarios. {error}</p>
       <button className="tool" onClick={()=>{setError('');setRetry(v=>v+1)}}>Retry</button></> : <p>{cloud ? 'Loading cloud scenarios…' : 'Loading scenarios…'}</p>}
   </div>
-  return <div className={cloud?'':'local-app'}>
-    {!cloud && <SharingBar link={link} name={name}/>}
+  return <div className="local-app">
+    <SharingBar link={link} name={name}/>
     {link.access && !link.view ? <p>Delhi simulation ? Waiting for authorized access.</p> :
     <Workspace shared={link.access ? link : undefined} key={epoch} presets={presets} name={name} restart={key=>{setName(key);setEpoch(v=>v+1)}}/>}
   </div>

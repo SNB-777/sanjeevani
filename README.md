@@ -10,9 +10,9 @@ This fictional example illustrates why the order of decisions matters. Other arr
 
 ## Project status
 
-The [hosted three-role simulation](https://main.d1n3cen9ozh3xq.amplifyapp.com/) for AWS Winter Hacks 2026 compares whole-group allocation methods, tests the value of an extra bed, and replans after a fictional shelter closes. The hosted demo uses fictional records in one tab.
+The [hosted three-role simulation](https://main.d1n3cen9ozh3xq.amplifyapp.com/) for AWS Winter Hacks 2026 compares whole-group allocation methods, tests the value of an extra bed, and replans after a fictional shelter closes. The hosted demo supports standalone and invited shared simulations.
 
-**Local P06.4A** adds optional [shared simulations](docs/P06_4A.md) with SQLite. Start the local server and Vite, select a preset, then use Share simulation. Keep each role invitation private. Standalone mode remains the default. Shared cloud access is pending review.
+**Local P06.4A** adds optional [shared simulations](docs/P06_4A.md) with SQLite. Start the local server and Vite, select a preset, then use Share simulation. Keep each role invitation private. Standalone mode remains the default. The [P06.4B operator runbook](docs/P06_4B.md) covers the deployed shared simulation, owner-created invitations, IAM and rollback. See [owner-reported live checks](docs/AWS_CONTEXT.md).
 
 ## Local setup
 
@@ -142,7 +142,7 @@ The stateless demo accepts JSON bodies up to 8 KiB for allocation and extraction
 | POST | /api/optimize | `{}` |
 | POST | /api/counterfactual | `{"group":"G1","shelter":"A","assignments":[["G1","B"],["G2","A"],["G3","A"]]}` |
 
-The frontend sends `scenario` with each POST. Include `groups` in arrival order, `shelters`, `confirmed` and `arrived` (disjoint lists of group and shelter ID pairs), and `departed` (up to 256 retired IDs). Missing lifecycle lists default to empty. Exclude computed distances and totals. The examples without `scenario` default to the original fixture. Use a complete assignment list for comparisons and confirmations, with JSON `null` for an unassigned group. The server validates constraints and recomputes totals from the submitted records. The local API validates transitions against submitted snapshots. It has no persistent identity or cross-tab synchronization. Shared deployments will need authoritative snapshots and conditional writes.
+Standalone calculation requests can include `scenario`. Include `groups` in arrival order, `shelters`, `confirmed` and `arrived` (disjoint lists of group and shelter ID pairs), and `departed` (up to 256 retired IDs). Missing lifecycle lists default to empty. Exclude computed distances and totals. The examples without `scenario` default to the original fixture. Use a complete assignment list for comparisons and confirmations, with JSON `null` for an unassigned group. The server validates constraints and recomputes totals from the submitted records. Standalone calculations validate the submitted snapshot. Shared sessions send revision-bound commands to the server using a scoped invitation.
 
 Report queue operations (add, analyze, review) require `scenario` and `reports`. Add uses `report`, analyze uses `id`, and review uses `id` and `decision`. A decision is either `{"action":"defer"}` or an explicit resolution such as `{"action":"link","incident":"I1","size":4,"needs_access":false}`. Use `separate` with a new incident ID to verify a distinct group.
 
@@ -161,9 +161,9 @@ The frontend uses React, Vite, TypeScript, Tailwind CSS, Lucide React, Motion an
 
 ## AWS deployment preparation
 
-The [deployment guide](docs/deployment.md) covers the HTTP API v2 Lambda handler, hash-pinned Linux ZIP build, permissions, verification and future DynamoDB design. Local adapter tests run in the normal Python suite. The operator passed all 15 checks in one [private Lambda smoke batch](docs/AWS_CONTEXT.md#verified-private-batch) on synthetic fixtures. The [HTTP API guide](docs/HTTP_API.md) covers read-only planning, operator deployment, verification and cleanup. The owner reported 21 successful HTTP checks and verified optimization on Amplify. See [manual hosting updates](docs/deployment.md#amplify-hosting) and the [shared-session proposal](docs/P06_4.md).
+The [deployment guide](docs/deployment.md) covers the HTTP API v2 Lambda handler, hash-pinned Linux ZIP build, permissions, verification and the original deployment design. Local adapter tests run in the normal Python suite. The operator passed all 15 checks in one [private Lambda smoke batch](docs/AWS_CONTEXT.md#verified-private-batch) on synthetic fixtures. The [HTTP API guide](docs/HTTP_API.md) covers read-only planning, operator deployment, verification and cleanup. The owner reported 21 successful HTTP checks and verified optimization on Amplify. See [manual hosting updates](docs/deployment.md#amplify-hosting) and the [shared-session proposal](docs/P06_4.md).
 
-Leave `VITE_API_BASE_URL` unset for the local Vite proxy and optional local extraction. To test the verified cloud API, set this public variable to its root HTTPS Mumbai API Gateway origin before starting Vite or building. Cloud reporting is manual and data stays scoped to the current simulation tab. Send fictional observations only. The demo remains stateless on the server, and Gemini is disabled by default on Lambda.
+Leave `VITE_API_BASE_URL` unset for the local Vite proxy and optional local extraction. To test the verified cloud API, set this public variable to its root HTTPS Mumbai API Gateway origin before starting Vite or building. Cloud reporting is manual. Standalone mode stays in the current tab. Invited participants share a fictional session for 24 hours. Gemini remains disabled on Lambda.
 
 ## Scope
 

@@ -14,6 +14,10 @@ def allowed(origin: str) -> bool:
 
 
 def handle(event, headers):
+    # A v2 proxy envelope can never be this exact top-level direct invocation.
+    if isinstance(event, dict) and set(event) == {"ownerPreset"} and isinstance(event["ownerPreset"], str):
+        from .cloud_sessions import owner
+        return owner(event["ownerPreset"])
     if not isinstance(event, dict) or event.get("version") != "2.0":
         return 400, {"error": "Invalid gateway event"}
     request = event.get("requestContext")
@@ -60,6 +64,10 @@ def handle(event, headers):
         return 413, {"error": "Request too large"}
     if method == "POST" and incoming.get("content-type", "").split(";")[0].strip().lower() != "application/json":
         return 415, {"error": "Expected application/json"}
+
+    if method == "POST" and path in ("/api/sessions/read", "/api/sessions/command"):
+        from .cloud_sessions import public
+        return public(path, content, incoming.get("authorization", ""))
 
     # Never use local file configuration. Only a protected integration may opt in.
     mode = "disabled"

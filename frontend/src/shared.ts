@@ -1,4 +1,5 @@
 import {useEffect, useRef, useState} from 'react'
+import {validApiOrigin} from './apiOrigin.ts'
 import {cloud} from './api.ts'
 import type {Recovery} from './api.ts'
 import type {Role, Session} from './session'
@@ -9,14 +10,15 @@ export type View = Partial<Omit<Session,'operations'>> & {
   operations?:Record<string,Session['operations'] extends Map<string,infer T> ? T : never>
 }
 type ResponseData = View & {unchanged?:boolean; invites?:Record<string,string>}
-const storage = 'sanjeevani.local.session.v1'
+const origin = (import.meta.env?.VITE_API_BASE_URL ?? '').replace(/\/$/,'')
+const storage = cloud ? 'sanjeevani.shared.v1:'+origin : 'sanjeevani.local.session.v1'
 const expired = 'Session expired or invitation invalid. Leave to start again.'
 const offline = 'Disconnected. Reconnecting…'
 const conflict = 'Session changed. Review the latest values and your draft before retrying.'
 
 export async function exchange(path:string, body:object, token?:string) {
-  if (cloud) throw Error('Local sharing only')
-  const response = await fetch('/api/sessions'+path, {method:'POST', credentials:'omit', redirect:'error',
+  if (cloud && (!origin || !validApiOrigin(origin) || !['/read','/command'].includes(path))) throw Error('Unavailable')
+  const response = await fetch(origin+'/api/sessions'+path, {method:'POST', credentials:'omit', redirect:'error',
     signal:AbortSignal.timeout(10000), cache:'no-store', headers:{'Content-Type':'application/json',
       ...(token ? {Authorization:'Bearer '+token} : {})}, body:JSON.stringify(body)})
   if (!response.ok) throw new Error(String(response.status))
@@ -31,7 +33,10 @@ export function hydrate(view:View):Session {
 }
 
 export function useSharing() {
-  const [access] = useState<Access|undefined>(()=>cloud ? undefined : JSON.parse(sessionStorage.getItem(storage) ?? 'null'))
+  const [access] = useState<Access|undefined>(()=> {
+    try { return JSON.parse(sessionStorage.getItem(storage) ?? 'null') }
+    catch { return undefined }
+  })
   const [view,show] = useState<View>()
   const [status,update] = useState('Connecting…')
   const [notice,warn] = useState('')
@@ -53,7 +58,7 @@ export function useSharing() {
       sessionStorage.setItem(storage,JSON.stringify({token,invites}))
       location.reload()
     } catch {
-      warn('Could not start. Check the invitation and local server.')
+      warn('Could not start. Check the invitation and connection.')
     } finally {
       pending.current = false
       working('')

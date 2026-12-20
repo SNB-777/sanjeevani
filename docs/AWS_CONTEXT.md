@@ -1,10 +1,14 @@
 # Cloud deployment context
 
+## P06.4B · owner-reported production verification
+
+The owner verified the DynamoDB table and TTL, updated Lambda function and SDK layer, 15 Lambda checks, 18 API routes and 22 HTTP checks. Cloud concurrency, replay, expiry and isolation passed. After the manual Amplify shared frontend release, the owner verified citizen submission from a Samsung device, coordinator review and optimization, shelter manager arrival, reverse synchronization and persistence across refresh. These are owner-reported live results. See the [operator runbook](P06_4B.md).
+
 ## Public deployment · 20 December 2026
 
 The owner reported 21 successful HTTP checks and probes across the API deployment, including CORS and excluded routes. The local frontend used the verified API origin and POST /api/optimize returned HTTP 200. After manual Amplify deployment the owner added the exact origin `https://main.d1n3cen9ozh3xq.amplifyapp.com` to API Gateway CORS, redeployed the configuration to the `$default` stage and verified optimization from the [hosted app](https://main.d1n3cen9ozh3xq.amplifyapp.com/). P06.3B ran local tests only.
 
-There are 16 explicit application routes in Mumbai. Cloud Gemini remains disabled and excluded. The private deployment procedure below predates the public release. Monitor API traffic, hosting, Lambda and logs. See [manual updates](deployment.md#amplify-hosting).
+The original release had 16 explicit application routes in Mumbai. Cloud Gemini remains disabled and excluded. The private deployment procedure below predates the public release. Monitor API traffic, hosting, Lambda and logs. See [manual updates](deployment.md#amplify-hosting).
 
 The operator deployed the private function `sanjeevani-backend` in Mumbai (`ap-south-1`) and verified this build by direct invocation. The earlier feasibility experiment was separate. The create-only script now stops on the existing function. Keep it for reproducibility, not for updates.
 

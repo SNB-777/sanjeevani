@@ -15,6 +15,10 @@ The local server and HTTP API v2 Lambda adapter call the same Python dispatcher.
 
 [Local P06.4A](P06_4A.md) adds a Python command service and SQLite. A bearer capability determines the session and permitted role. The server stores the authoritative scenario, proposal, reports and operations. A revision condition protects each write. React polls scoped views while visible and restores the tab's grant after refresh. DynamoDB has a client-injected adapter with mock coverage only.
 
+## Shared cloud release
+
+The [P06.4B release](P06_4B.md) reuses the command service with consistent DynamoDB reads and conditional writes. The Lambda adapter separates direct IAM invocation for creation from the two HTTP API v2 routes for scoped reads and commands. The deployment includes a pinned SDK layer. Standalone requests do not require a database. See [owner verification](AWS_CONTEXT.md).
+
 ## Verification boundary
 
-The [operator’s private Lambda batch](AWS_CONTEXT.md#verified-private-batch) passed all 15 direct invocations of the current ZIP with simulated API Gateway events. The owner also verified Amplify Hosting → API Gateway HTTP API → Lambda with a successful optimization. The public app uses 16 explicit routes, manual reporting and a build-time API origin. Gateway CORS includes the exact production origin. There are no accounts or persistent sessions. See the [P06.4 proposal](P06_4.md).
+The [operator’s private Lambda batch](AWS_CONTEXT.md#verified-private-batch) passed all 15 direct invocations of the current ZIP with simulated API Gateway events. The owner also verified Amplify Hosting → API Gateway HTTP API → Lambda with a successful optimization. The original public app used 16 explicit routes, manual reporting and a build-time API origin. Gateway CORS includes the exact production origin. P06.4B adds two session routes with scoped demo invitations and 24-hour persistence. See the [P06.4 proposal](P06_4.md).

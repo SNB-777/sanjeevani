@@ -2,6 +2,10 @@
 
 P06.1 prepares a synthetic simulation for Mumbai (`ap-south-1`). The current [private Lambda procedure](AWS_CONTEXT.md) uses direct ZIP upload by the operator. The operator verified the deployed ZIP in [one private smoke batch](AWS_CONTEXT.md#verified-private-batch). Shared sessions and authentication remain future work.
 
+## Shared deployment
+
+Use the [P06.4B runbook](P06_4B.md) for the session release, verification and rollback. Preserve the deployed ZIP. The original build below describes the earlier source revision. Its entry point now stops on the shared cloud source tree.
+
 ## Local build
 
 Use Windows PowerShell 5.1 from the repository root with the existing Python 3.13 environment. The first build downloads wheels from PyPI without installing or executing them.

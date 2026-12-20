@@ -2,6 +2,10 @@
 
 The owner reported 21 successful HTTP checks and probes across the API deployment, including CORS and excluded routes. The local frontend used the verified API origin and POST /api/optimize returned HTTP 200. After manual Amplify deployment the owner added the exact origin `https://main.d1n3cen9ozh3xq.amplifyapp.com` to API Gateway CORS, redeployed the configuration to the `$default` stage and verified optimization from the [hosted app](https://main.d1n3cen9ozh3xq.amplifyapp.com/). P06.3B ran local tests only. The original creation script and receipt predate the production CORS change. Do not rerun creation on the existing API.
 
+## Shared update
+
+Use [P06.4B](P06_4B.md) for the two invitation-protected session routes. The existing public API description below applies to the original 16 routes.
+
 ## Review the exposure first
 
 Apply makes an **unauthenticated public API** in Mumbai. Any HTTP client can send synthetic calculations even if the browser origin is outside the allowlist. API Gateway requests, Lambda execution and CloudWatch logs can incur charges. No usage cap is enforced. Use a short demonstration window, monitor usage privately and remove public access afterwards. No hosting, S3, domain, WAF, VPC, NAT, monitoring extension, persistence or provisioned concurrency is created.
