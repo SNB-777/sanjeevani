@@ -18,6 +18,8 @@ The operator reported 15 successful checks in one synthetic run on Python 3.13 x
 
 Greedy placed 7 of 9. Optimization placed all 9 at 9,097 person-metres. Forcing G1 to A reduced maximum coverage to 7. In the separate one-bed-short fixture, adding one bed at either A or B allowed 9 placements. No public endpoint was tested.
 
+The [P06.3A HTTP API guide](HTTP_API.md) covers a separate public access decision and additional permissions. The instructions below apply only to the completed private deployment.
+
 ## Access boundary
 
 The operator verified AWS CLI v2 login as IAM user `winter-hacks-dev`, a separate execution role `winter-hacks-lambda-execution-role` trusted by Lambda with basic logging, and scoped role passing. The developer has broader permissions than this exercise needs. Keep AWS commands with the operator. Never use root, request blanket access, inspect credential files or commit private account details. No IAM changes. Bedrock is excluded. Cloud Gemini stays disabled.

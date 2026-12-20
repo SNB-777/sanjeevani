@@ -21,7 +21,7 @@ if (-not (Test-Path .\.venv\Scripts\python.exe)) { py -3.13 -m venv .venv }
 .\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
 .\.venv\Scripts\python.exe -m pip check
 .\.venv\Scripts\python.exe -m pytest -q
-node --test tests/report-state.mjs tests/coordinator.mjs tests/roles.mjs
+node --test tests/report-state.mjs tests/coordinator.mjs tests/roles.mjs tests/cloud-api.mjs
 Set-Location frontend
 npm.cmd ci
 npm.cmd run lint
@@ -159,7 +159,9 @@ The frontend uses React, Vite, TypeScript, Tailwind CSS, Lucide React, Motion an
 
 ## AWS deployment preparation
 
-The [deployment guide](docs/deployment.md) covers the HTTP API v2 Lambda handler, hash-pinned Linux ZIP build, permissions, verification and future DynamoDB design. Local adapter tests run in the normal Python suite. The operator passed all 15 checks in one [private Lambda smoke batch](docs/AWS_CONTEXT.md#verified-private-batch) on synthetic fixtures. Browser access to the cloud API remains pending. The demo remains stateless on the server, and Gemini is disabled by default on Lambda.
+The [deployment guide](docs/deployment.md) covers the HTTP API v2 Lambda handler, hash-pinned Linux ZIP build, permissions, verification and future DynamoDB design. Local adapter tests run in the normal Python suite. The operator passed all 15 checks in one [private Lambda smoke batch](docs/AWS_CONTEXT.md#verified-private-batch) on synthetic fixtures. The [HTTP API guide](docs/HTTP_API.md) covers read-only planning, operator deployment, verification and cleanup. Public deployment and browser verification remain pending.
+
+Leave `VITE_API_BASE_URL` unset for the local Vite proxy and optional local extraction. To test the verified cloud API, set this public variable to its root HTTPS Mumbai API Gateway origin before starting Vite or building. Cloud reporting is manual and data stays scoped to the current simulation tab. Send fictional observations only. The demo remains stateless on the server, and Gemini is disabled by default on Lambda.
 
 ## Scope
 

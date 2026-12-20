@@ -1,3 +1,5 @@
+import { validApiOrigin } from './apiOrigin.ts'
+
 export type Point = { id: string; synthetic: true; lat: number; lon: number }
 export type Group = Point & { label: string; size: number; needs_access: boolean }
 export type Shelter = Point & {
@@ -44,18 +46,37 @@ export function remaining(data: Scenario, plan: Plan | undefined, s: Shelter) {
     n + (destination(plan ?? data.locked, g.id) === s.id ? g.size : 0), 0)
 }
 
-export async function request<T>(endpoint: string, body?: object, signal?: AbortSignal): Promise<T> {
-  const response = await fetch('/api/' + endpoint, {
-    signal: signal ?? AbortSignal.timeout(8000),
-    ...(body && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
-  })
-  if (!response.headers.get('content-type')?.includes('application/json')) {
-    throw new Error('Local API unavailable. Check the Python server and retry.')
+export function createClient(base = '') {
+  const cloud = base !== ''
+  const valid = validApiOrigin(base)
+  const unavailable = cloud ? 'Cloud API unavailable. Check your connection and retry.'
+    : 'Local API unavailable. Check the Python server and retry.'
+
+  async function request<T>(endpoint: string, body?: object, signal?: AbortSignal): Promise<T> {
+    if (cloud && !valid) throw Error('Invalid cloud API address. Check VITE_API_BASE_URL.')
+    if (cloud && endpoint === 'reports/extract') throw Error('AI suggestions are disabled in cloud mode.')
+    const url = base.replace(/\/$/, '') + '/api/' + endpoint
+    let response: Response
+    try {
+      response = await fetch(url, {
+        signal: signal ?? AbortSignal.timeout(8000),
+        credentials: 'omit', redirect: 'error',
+        ...(body && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
+      })
+    } catch {
+      throw Error(unavailable)
+    }
+    if (response.status === 429) throw Error('The simulation is busy. Wait a moment and retry.')
+    if (!response.headers.get('content-type')?.includes('application/json')) throw Error(unavailable)
+    const data = await response.json().catch(() => null)
+    if (!data || typeof data !== 'object') throw Error(unavailable)
+    if (!response.ok) throw Error(data.error || unavailable)
+    return data
   }
-  const data = await response.json()
-  if (!response.ok) throw new Error(data.error || 'Request failed. Please retry.')
-  return data
+  return { cloud, request }
 }
+
+export const { cloud, request } = createClient(import.meta.env?.VITE_API_BASE_URL)
 
 export type Snapshot = Pick<Scenario, 'groups' | 'shelters' | 'confirmed' | 'arrived' | 'departed'>
 export function snapshot({groups, shelters, confirmed, arrived, departed}: Scenario): Snapshot {

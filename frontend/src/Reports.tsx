@@ -3,7 +3,7 @@ import { ClipboardList, ArrowLeft, Plus } from 'lucide-react'
 import { motion } from 'motion/react'
 import { useCoordinator } from './simulation'
 import { LocationPicker } from './LocationPicker'
-import type { Scenario } from './api'
+import { cloud, type Scenario } from './api'
 import { extractDraft, pendingReport, reportReference, simulationTime, type Draft, type Report, type Analysis } from './reportState'
 import type { Coordinates } from './Editor'
 
@@ -217,7 +217,7 @@ function NewReport({ coords, picking, pick, add, busy, cancel }: {
           <textarea name="description" rows={3} maxLength={160} value={text} readOnly={!!draft}
             onChange={e => { setText(e.target.value.replace(/[\r\n]+/g, ' ')); setFictional(false); setWarning('') }}/>
         </label>
-        {draft ? <>
+        {cloud ? <p className="hint">AI suggestions are disabled in this cloud simulation. Enter the report details manually.</p> : draft ? <>
           <Guidance draft={draft}/>
           <button className="tool" type="button" onClick={() => {
             setDraft(undefined); setFictional(false); setConfirmed(false)

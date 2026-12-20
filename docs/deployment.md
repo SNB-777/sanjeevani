@@ -58,6 +58,10 @@ Send a raw `scenario` with ordered groups, shelters, confirmed and arrived pairs
 
 Expect JSON with no-store, 400 for malformed bodies or fields, 404 for unknown routes, 405 for unsupported methods, 413 for size, 415 for content type and generic 500 on unexpected exceptions. Extraction can return 429, 502, 503 or 504.
 
+## HTTP API preparation
+
+Use the [P06.3A operator guide](HTTP_API.md) for the existing function. This milestone uses API Gateway CORS and an explicit route list. The alternative architecture below is outside its scope.
+
 ## Future release options
 
 The following checklist requires a separate release decision. The private milestone creates only one function. It excludes S3, versions, aliases, public access, hosting and infrastructure changes.

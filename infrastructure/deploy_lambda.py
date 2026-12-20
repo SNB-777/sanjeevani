@@ -26,7 +26,7 @@ HANDLER = "backend.lambda_handler.handler"
 SIZE = 49_915_739
 SHA256 = "fd95c61d4b5653c0b27f1005c4e48fb26ba8b030e476dcb22a0bfeedb0b5b34b"
 LIMIT = 15
-CONFIG = ("{Arn:FunctionArn,State:State,Role:Role,Runtime:Runtime,Handler:Handler,"
+CONFIG = ("{Arn:FunctionArn,State:State,LastUpdateStatus:LastUpdateStatus,Role:Role,Runtime:Runtime,Handler:Handler,"
           "Architectures:Architectures,MemorySize:MemorySize,Timeout:Timeout,"
           "CodeSha256:CodeSha256,CodeSize:CodeSize,PackageType:PackageType,"
           "AI:Environment.Variables.SANJEEVANI_AI,Threads:Environment.Variables.OPENBLAS_NUM_THREADS,"
@@ -187,24 +187,34 @@ def create(executable, arn, role, package, code_hash):
             require(config.get("State") == "Pending", "Function failed or entered an unexpected state.")
         else:
             raise VerificationError("Function did not become Active within 30 polls.")
-        require(config.get("CodeSha256") == code_hash, "Remote code hash mismatch.")
-        expected = {"Arn": arn, "Role": role, "Runtime": "python3.13", "Handler": HANDLER,
-                    "Architectures": ["x86_64"], "MemorySize": 1024, "Timeout": 30,
-                    "PackageType": "Zip", "CodeSize": SIZE, "AI": "off", "Threads": "1",
-                    "VariableCount": 2}
-        require(all(config.get(k) == v for k, v in expected.items()), "Runtime configuration mismatch.")
+        verify_active(config, arn, role, code_hash)
         print("Active. Runtime, role, disabled AI and code hash verified.")
         smoke(executable, arn, work)
 
 
-def deploy(executable, account, apply=False):
+def verify_active(config, arn, role, code_hash):
+    require(config.get("State") == "Active", "Lambda must be Active.")
+    require(config.get("CodeSha256") == code_hash, "Remote code hash mismatch.")
+    expected = {"Arn": arn, "Role": role, "Runtime": "python3.13", "Handler": HANDLER,
+                "Architectures": ["x86_64"], "MemorySize": 1024, "Timeout": 30,
+                "PackageType": "Zip", "CodeSize": SIZE, "AI": "off", "Threads": "1",
+                "VariableCount": 2}
+    require(all(config.get(k) == v for k, v in expected.items()), "Runtime configuration mismatch.")
+
+
+def verify_identity(executable, account):
     require(re.fullmatch(r"[0-9]{12}", account), "Expected a twelve-digit account number.")
-    package, code_hash = artifact(ARCHIVE)
     version = cli(executable, "--version")
     require(version.returncode == 0 and version.stdout.startswith(b"aws-cli/2."), "AWS CLI v2 required.")
     identity = request(executable, "sts", "get-caller-identity", "--query", "{Account:Account,Arn:Arn}")
     require(identity.get("Account") == account, "Wrong AWS account.")
     require(identity.get("Arn") == f"arn:aws:iam::{account}:user/winter-hacks-dev", "Wrong caller identity.")
+
+
+def deploy(executable, account, apply=False):
+    require(re.fullmatch(r"[0-9]{12}", account), "Expected a twelve-digit account number.")
+    package, code_hash = artifact(ARCHIVE)
+    verify_identity(executable, account)
     arn = f"arn:aws:lambda:{REGION}:{account}:function:{NAME}"
     role = f"arn:aws:iam::{account}:role/{ROLE}"
     existing = request(executable, "lambda", "get-function-configuration", "--function-name", arn,
@@ -220,7 +230,7 @@ def deploy(executable, account, apply=False):
         print("Read-only plan complete. No function created or invoked.")
 
 
-def main():
+def main(task=deploy):
     parser = argparse.ArgumentParser(allow_abbrev=False)
     parser.add_argument("--cli", required=True)
     parser.add_argument("--apply", action="store_true")
@@ -229,7 +239,7 @@ def main():
                       AWS_IGNORE_CONFIGURED_ENDPOINT_URLS="true", AWS_CLI_AUTO_PROMPT="off")
     try:
         require(sys.version_info[:2] == (3, 13), "Use project Python 3.13.")
-        deploy(args.cli, input(), args.apply)
+        task(args.cli, input(), args.apply)
     except VerificationError as error:
         print(f"Stopped. {error}", file=sys.stderr)
         return 1

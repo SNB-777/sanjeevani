@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, Check, CircleCheck, MapPin, Sparkles, Send, TentTree, MessageCircle } from 'lucide-react'
 import { motion, useReducedMotion } from 'motion/react'
+import { cloud } from './api'
 import { useCoordinator } from './simulation'
 import { extractDraft, pendingReport, reportReference, simulationTime } from './reportState'
 import type { Draft } from './reportState'
@@ -128,11 +129,14 @@ function Journey({hindi:h,reset}:{hindi:boolean; reset:()=>void}) {
           <details><summary>{h?'उदाहरण चुनें':'Try a fictional example'}</summary>
             {examples.map((e,i)=><button className="example" key={i} onClick={()=>changeMessage(e[lang])}><MessageCircle/>{e[lang]}</button>)}
           </details>
+          {cloud ? <p className="hint">{h ? 'इस क्लाउड अभ्यास में AI सुझाव बंद हैं। विवरण खुद भरें।'
+            : 'AI suggestions are disabled in this cloud simulation. Enter details manually.'}</p> : <>
           <label className="consent"><input type="checkbox" checked={consent} onChange={e=>allow(e.target.checked)}/>
             {h?'यह काल्पनिक है। केवल यह संदेश Google Gemini को भेजने की अनुमति है।':'This is fictional. I agree to send only this message to Google Gemini for suggestions.'}</label>
           <button className="tool filled" onClick={analyze} disabled={!text.trim() || !consent || !validText(text)}>
             <Sparkles/>{loading ? h?'जाँच जारी है…':'Reading your message…' : h?'AI से सुझाव लें':'Suggest details with AI'}</button>
-          <button className="manual" disabled={!validText(text)} onClick={()=>move(1)}>{h?'खुद विवरण भरें':'Enter details manually'}<ArrowRight/></button>
+          </>}
+          <button className={cloud ? "tool filled" : "manual"} disabled={!validText(text)} onClick={()=>move(1)}>{h?'खुद विवरण भरें':'Enter details manually'}<ArrowRight/></button>
         </fieldset>
         {loading && <p role="status">{h?'कृपया प्रतीक्षा करें।':'Checking counts and needs. You can edit the suggestions.'}</p>}
         {!validText(text) && <p role="alert" className="red">{h?'संपर्क विवरण हटाएँ।':'Remove any links or contact details.'}</p>}

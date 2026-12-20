@@ -8,15 +8,16 @@ import pytest
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows PowerShell 5.1")
-def test_entrypoint(tmp_path):
+@pytest.mark.parametrize("script", ["deploy_lambda", "deploy_api"])
+def test_entrypoint(tmp_path, script):
     root = Path(__file__).resolve().parents[1]
     # Use a disposable copy. Only the interpreter location differs from the real wrapper.
-    source = (root / "infrastructure/deploy_lambda.ps1").read_text(encoding="ascii")
+    source = (root / "infrastructure" / f"{script}.ps1").read_text(encoding="ascii")
     original = r"Join-Path $PSScriptRoot '..\.venv\Scripts\python.exe'"
     assert source.count(original) == 1
     wrapper = tmp_path / "wrapper.ps1"
     wrapper.write_text(source.replace(original, "$env:TEST_PYTHON"), encoding="ascii")
-    (tmp_path / "deploy_lambda.py").write_text("""
+    (tmp_path / f"{script}.py").write_text("""
 import sys
 assert sys.flags.isolated and sys.flags.no_site
 assert input() == "0"*12

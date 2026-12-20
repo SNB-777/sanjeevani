@@ -33,8 +33,8 @@ def require(condition, message):
         raise VerificationError(message)
 
 
-def exercise(call):
-    """Exactly 15 synchronous requests on success. Never repeat a failed call."""
+def exercise_simulation(call):
+    """Fourteen ordered checks shared by direct and HTTP invocations."""
     for attempt in (1, 2):
         result = call(f"optimize-{attempt}", event("optimize", {}, encoded=True))
         plan = result["plan"]
@@ -86,6 +86,11 @@ def exercise(call):
 
     bad = call("invalid-json", {**event("optimize", {}), "body": "{"}, 400)
     require(bad == {"error": "Invalid JSON"}, "Invalid JSON was not rejected as expected.")
+
+
+def exercise(call):
+    """Direct Lambda checks include the disabled route that the public API omits."""
+    exercise_simulation(call)
     fallback = call("disabled-ai", event("reports/extract", {"synthetic": True, "text": "Two people"}), 503)
     require(fallback == {"error": "disabled", "manual": True, "available": False},
             "Disabled AI fallback differs.")

@@ -1,4 +1,4 @@
-import type { Scenario, Result } from './api'
+import { cloud, type Scenario, type Result } from './api.ts'
 
 export type Report = {
   id: string; synthetic: true; timestamp: string; lat: number; lon: number
@@ -51,6 +51,7 @@ export function pendingReport(fields: FormData) {
 }
 
 export async function extractDraft(text: string, synthetic: boolean): Promise<Draft> {
+  if (cloud) throw Error('disabled')
   if (!synthetic || !text.trim()) throw Error()
   const response = await fetch('/api/reports/extract', {method: 'POST',
     headers: {'Content-Type':'application/json'}, signal: AbortSignal.timeout(20000),

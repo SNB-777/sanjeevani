@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Activity, Building2, ChevronDown, CircleAlert, ClipboardList, FlaskConical, LayoutDashboard, Map as MapIcon, PanelLeftClose, PanelLeftOpen, RotateCcw, X } from 'lucide-react'
 import { motion } from 'motion/react'
-import { request } from './api'
+import { cloud, request } from './api'
 import type { Scenario } from './api'
 import type { Report } from './reportState'
 import { pages, href, pageFromHash, subscribePage } from './session'
@@ -82,7 +82,7 @@ function Workspace({presets,name,restart}: {
         <RoleSwitcher role={role} hindi={hi}/>
       </div>
       {error && <div className="banner" role="alert">
-        {citizen ? hi ? 'विवरण जाँचें और फिर कोशिश करें।' : 'Check the fictional details and retry. Remove any contact information.' : error}
+        {citizen && hi ? 'विवरण और कनेक्शन जाँचें और फिर कोशिश करें।' : error}
         <button onClick={()=>setError('')} aria-label={hi?'बंद करें':'Dismiss'}><X/></button></div>}
       <div hidden={!citizen} className="portal-body"><Citizen hindi={hindi}/></div>
       <div hidden={page!=='Manager'} className="portal-body"><Manager/></div>
@@ -137,7 +137,7 @@ export default function App() {
   const [name,setName] = useState('')
   const [epoch,setEpoch] = useState(0)
   const [retry,setRetry] = useState(0)
-  const [error,setError] = useState(false)
+  const [error,setError] = useState('')
   useEffect(() => {
     const controller = new AbortController()
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(8000)])
@@ -148,13 +148,13 @@ export default function App() {
         const base = Object.fromEntries(Object.entries(items).map(([key,data])=>[key,{data,reports:[]}]))
         setPresets({...base,[DEMO_NAME]:{data:demo.scenario,reports:demo.reports}})
         setName(Object.keys(items)[0])
-      }).catch(()=>{ if (!controller.signal.aborted) setError(true) })
+      }).catch(e=>{ if (!controller.signal.aborted) setError(e instanceof Error ? e.message : 'Please retry.') })
     return () => controller.abort()
   },[retry])
   if (!name) return <div className="startup" role="status">
     <Brand/>Delhi simulation · Fictional data
-    {error ? <><p>Cannot load scenarios. Check the Python server.</p>
-      <button className="tool" onClick={()=>{setError(false);setRetry(v=>v+1)}}>Retry</button></> : <p>Loading scenarios…</p>}
+    {error ? <><p>Cannot load scenarios. {error}</p>
+      <button className="tool" onClick={()=>{setError('');setRetry(v=>v+1)}}>Retry</button></> : <p>{cloud ? 'Loading cloud scenarios…' : 'Loading scenarios…'}</p>}
   </div>
   return <Workspace key={epoch} presets={presets} name={name} restart={key=>{setName(key);setEpoch(v=>v+1)}}/>
 }

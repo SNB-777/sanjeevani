@@ -1,4 +1,5 @@
 import { defineConfig } from 'vite'
+import { validApiOrigin } from './src/apiOrigin.ts'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
@@ -8,7 +9,15 @@ const local = {
 }
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  envPrefix: 'VITE_API_BASE_URL',
+  plugins: [react(), tailwindcss(), {
+    name: 'validate-api-origin',
+    configResolved(config) {
+      if (!validApiOrigin(config.env.VITE_API_BASE_URL ?? '')) {
+        throw Error('VITE_API_BASE_URL must be an HTTPS API Gateway origin in ap-south-1.')
+      }
+    },
+  }],
   server: local,
   preview: local,
 })
