@@ -1,10 +1,17 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { motion, useReducedMotion } from 'motion/react'
-import { Layers, List, MapPin, House, LocateFixed, MapPinOff, Minus, Plus, RotateCw } from 'lucide-react'
+import { Ban, Check, LockKeyhole, Layers, List, MapPin, House, LocateFixed, MapPinOff, Minus, Plus, RotateCw } from 'lucide-react'
 import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl'
 import type { Plan, Point, Scenario } from './api'
 import { destination, remaining } from './api'
 
+const narrowScreen = window.matchMedia('(max-width: 850px)')
+function onResize(update: () => void) {
+  narrowScreen.addEventListener('change', update)
+  return () => narrowScreen.removeEventListener('change', update)
+}
+
+const shortId = (id:string) => id.length>8 ? id.slice(0,2)+'…'+id.slice(-4) : id
 type Positions = Record<string, { x: number; y: number }>
 
 // Preserve relative positions without showing invented geography when tiles are unavailable.
@@ -15,7 +22,7 @@ function schematic(points: Point[], width: number, height: number): Positions {
   const lat = (Math.min(...lats) + Math.max(...lats)) / 2
   const factor = Math.cos(lat * Math.PI / 180)
   const scale = Math.min((width - (width < 500 ? 82 : 126)) / ((Math.max(...lons) - Math.min(...lons)) * factor || 1),
-    Math.max(30,height - 180) / (Math.max(...lats) - Math.min(...lats) || 1))
+    Math.max(30,height - (height < 310 ? 74 : 180)) / (Math.max(...lats) - Math.min(...lats) || 1))
   return Object.fromEntries(points.map(p => [p.id, {
     x: width / 2 + (p.lon - lng) * factor * scale,
     y: height / 2 - 14 - (p.lat - lat) * scale,
@@ -29,7 +36,27 @@ export default function AllocationMap({ data, selected, select, plan, alternativ
   alternative?: Plan; scenario: string; expand: () => void; cancel: () => void
 }) {
   const hi = citizen === 'hi'
-  const points = useMemo(() => citizen ? [] : [...data.groups, ...data.shelters], [data,citizen])
+  const narrow = useSyncExternalStore(onResize, () => narrowScreen.matches)
+  const dense = data.groups.length + data.shelters.length > 18
+  // A phone inspector leaves only a short strip for the map. Fit the selected
+  // placement and its alternatives there, then restore the city on dismissal.
+  const focus = dense && narrow && !picking ? selected : ''
+  const points = useMemo(() => {
+    if (citizen) return []
+    const all = [...data.groups, ...data.shelters]
+    if (!focus) return all
+    const visible = new Set([focus])
+    for (const path of [plan ?? data.locked, alternative]) {
+      for (const [from,to] of path?.assignments ?? []) {
+        if (to && (focus === from || focus === to)) {
+          visible.add(from)
+          visible.add(to)
+        }
+      }
+    }
+    return all.filter(p=>visible.has(p.id))
+  }, [data,citizen,focus,plan,alternative])
+  const needsAccess = data.groups.find(g=>g.id===selected)?.needs_access
   const host = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MapLibreMap | null>(null)
   const reduced = useReducedMotion()
@@ -82,9 +109,9 @@ export default function AllocationMap({ data, selected, select, plan, alternativ
           id:'location-labels', type:'symbol', source:'locations',
           layout:{
             'text-field':['step',['zoom'],['case',['get','priority'],['get','id'],''],11,['get','id'],12.5,['get','label']],
-            'text-font':['Noto Sans Bold'], 'text-size':15, 'text-padding':5,
+            'text-font':['Noto Sans Bold'], 'text-size':13, 'text-padding':5,
             'text-variable-anchor':['bottom','top','left','right'],
-            'text-radial-offset':1.05, 'text-justify':'auto', 'text-max-width':10,
+            'text-radial-offset':1.65, 'text-justify':'auto', 'text-max-width':10,
             'symbol-sort-key':['get','order'],
           },
           paint:{
@@ -107,7 +134,7 @@ export default function AllocationMap({ data, selected, select, plan, alternativ
 
   useLayoutEffect(() => {
     if (phase === 'ready') fit()
-  }, [scenario, phase])
+  }, [scenario, phase, focus, alternative])
 
   useEffect(() => {
     if (phase !== 'ready') return
@@ -119,12 +146,12 @@ export default function AllocationMap({ data, selected, select, plan, alternativ
       const unplaced = !building && destination(plan, p.id) === null
       const beds = building ? remaining(data, plan, p) : 0
       return {type:'Feature', geometry:{type:'Point', coordinates:[p.lon,p.lat]}, properties:{
-        id:p.id, label:building ? p.id + (p.open ? ' · ' + beds + ' free' : ' · Closed') : p.id,
-        priority:active || building || unplaced, order:active ? 0 : unplaced ? 1 : building ? 2 : 3,
+        id:shortId(p.id), label:building ? shortId(p.id) + (p.open ? ' · ' + beds + ' free' : ' · Closed') : shortId(p.id),
+        priority:active || ((!narrow || !dense) && (building || unplaced)), order:active ? 0 : unplaced ? 1 : building ? 2 : 3,
         ink:unplaced ? '#a72133' : building ? '#006358' : '#102d38',
       }}
     })})
-  }, [points, phase, selected, plan, data])
+  }, [points, phase, selected, plan, data, narrow, dense])
 
   const links = useMemo(() => {
     if (citizen) return []
@@ -137,16 +164,18 @@ export default function AllocationMap({ data, selected, select, plan, alternativ
       (path?.assignments ?? []).flatMap(([from, to]) => {
         if (!to || (index && destination(plan, from) === to)) return []
         const active = selected === from || selected === to
+        if (dense && !active) return []
+        const fixed = destination(data.locked,from)===to
         return [{
           coordinates: [lookup.get(from)!, lookup.get(to)!],
           properties: {
-            from, to, alternative: !!index, width: active ? 2.8 : 2,
+            from, to, alternative: !!index, width: active ? 4 : 3,
             opacity: inspectingLink && !active && !index ? .32 : 1,
-            color: index ? '#ac5503' : active ? '#00544b' : '#138478',
+            color: index ? '#ac5503' : fixed ? '#223f56' : active ? '#00544b' : '#138478',
           },
         }]
       }))
-  }, [points, plan, data.locked, alternative, selected, citizen])
+  }, [points, plan, data.locked, alternative, selected, citizen, dense])
 
   useEffect(() => {
     if (phase !== 'ready') return
@@ -191,7 +220,7 @@ export default function AllocationMap({ data, selected, select, plan, alternativ
     const observer = new ResizeObserver(update)
     observer.observe(layer)
     return () => observer.disconnect()
-  }, [points, phase, plan, alternative])
+  }, [points, phase, plan, alternative, links])
 
   useLayoutEffect(() => {
     const map = mapRef.current
@@ -225,7 +254,7 @@ export default function AllocationMap({ data, selected, select, plan, alternativ
   }
   const duration = reduced ? 0 : 220
   const streets = style === 'liberty'
-  return <section ref={overlay} className={picking ? 'map picking' : 'map'} aria-label={hi?'दिल्ली का नक्शा':citizen?'Fictional location':'Delhi allocation map'}>
+  return <section ref={overlay} className={'map '+(picking?'picking ':'')+(dense?'dense ':'')+(phase!=='ready'?'schematic':'')} aria-label={hi?'दिल्ली का नक्शा':citizen?'Fictional location':'Delhi allocation map'}>
     <div ref={host} className={'absolute inset-0 ' + (phase !== 'ready' ? 'invisible' : '')}/>
     <div className="map-top">
       {!picking && <button className="expand" aria-label="Show list" onClick={expand}><List/>List</button>}
@@ -260,17 +289,24 @@ export default function AllocationMap({ data, selected, select, plan, alternativ
       const building = 'capacity' in p
       const unassigned = !building && destination(plan, p.id) === null
       const free = building ? remaining(data, plan, p) : 0
-      const label = building ? p.name + (p.open ? ', ' + free + ' beds left' : ', closed') :
-        'Group ' + p.id + ', ' + p.size + ' people' + (unassigned ? ', unassigned' : '')
-      return <button key={p.id} className={'pin ' + (building ? p.open ? 'building' : 'building closed' : unassigned ? 'unplaced' : '')}
+      const blocked = building && needsAccess && !p.accessible
+      const arrived = !building && data.arrived.some(([id])=>id===p.id)
+      const incoming = !building && !!destination(data.locked,p.id)
+      const label = building ? p.name + (p.open ? ', ' + free + ' beds left' : ', closed') + (blocked ? ', no step-free access' : '') :
+        'Group ' + p.id + ', ' + p.size + ' people' + (unassigned ? ', unassigned' : arrived ? ', on site' : incoming ? ', confirmed incoming' : '')
+      return <button key={p.id} className={'pin ' + (building ? !p.open ? 'building closed' : blocked ? 'building blocked' : 'building' : unassigned ? 'unplaced' : arrived ? 'arrived' : incoming ? 'incoming' : '')}
         aria-pressed={p.id === selected} onClick={() => select(p.id)} disabled={picking}
         title={label} aria-label={label} data-pin={p.id}>
-        <i>{building && <House/>}</i>
-        {phase !== 'ready' && <b>{p.id}</b>}
+        <i key={building ? p.id : destination(plan,p.id) ?? 'waiting'}>{building ? blocked || !p.open ? <Ban/> : <House/> : arrived ? <Check/> : incoming ? <LockKeyhole/> : <span>{p.size>99?'99+':p.size}</span>}</i>
+        {phase !== 'ready' && <b>{shortId(p.id)}{building && p.open && !dense && ' · '+free+' free'}</b>}
       </button>
     })}
     {!citizen && <div className="legend">
-      <span><i/>Group</span><span><House/>Shelter</span>
+      <span><i/>Group size</span><span><House/>Shelter</span>
+      {!!data.confirmed.length && <span><LockKeyhole/>Incoming</span>}
+      {!!data.arrived.length && <span><Check/>On site</span>}
+      {needsAccess && <span><Ban/>Closed or no step-free access</span>}
+      {dense && !selected && <span>Select a marker to see connections</span>}
       {!!plan?.unassigned && <span><i className="diamond"/>Unassigned</span>}
       {!!(plan ?? data.locked).accommodated && <span><b/>Straight line</span>}
       {alternative && <span><b className="alt"/>Alternative</span>}

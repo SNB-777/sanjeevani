@@ -5,6 +5,7 @@ import App from './App'
 import './index.css'
 import './coordinator.css'
 import './roles.css'
+import './winter.css'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

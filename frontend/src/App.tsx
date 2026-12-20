@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Activity, Building2, ChevronDown, CircleAlert, ClipboardList, FlaskConical, LayoutDashboard, Map as MapIcon, PanelLeftClose, PanelLeftOpen, RotateCcw, X } from 'lucide-react'
 import { motion } from 'motion/react'
-import { cloud, request } from './api'
-import type { Scenario } from './api'
+import { cloud, request, snapshot } from './api'
+import Landing from './Landing'
+import {CITY,city} from './city'
+import type { Scenario, Result } from './api'
 import type { Report } from './reportState'
 import { pages, href, pageFromHash, subscribePage } from './session'
 import { Simulation, useSimulation } from './simulation'
@@ -48,7 +50,9 @@ function RoleSwitcher({role,hindi=false}: {role:Role; hindi?:boolean}) {
   </label>
 }
 
-function Workspace({presets,name,restart,shared}: {
+function Workspace({presets,name,restart,shared,initial,home}: {
+  home:boolean
+  initial?:Result
   shared?:Sharing;
   presets: Record<string,Preset>; name:string; restart:(name:string) => void
 }) {
@@ -56,7 +60,7 @@ function Workspace({presets,name,restart,shared}: {
   const roleScope = shared?.view?.role
   const page = roleScope === 'Citizen' ? 'Citizen' : roleScope === 'Shelter manager' ? 'Manager'
     : roleScope && (route==='Citizen' || route==='Manager') ? 'Overview' : route
-  const simulation = useSimulation(presets[name], page, shared)
+  const simulation = useSimulation(presets[name], page, shared, initial)
   const {counts,busy,error,setError,role} = simulation
   const [hindi,setHindi] = useState(false)
   const citizen = page === 'Citizen'
@@ -68,13 +72,13 @@ function Workspace({presets,name,restart,shared}: {
   const heading = useRef<HTMLHeadingElement>(null)
   const previous = useRef(page)
   useEffect(() => {
-    document.title = page + ' · SANJEEVANI | Delhi simulation'
+    document.title = home ? 'SANJEEVANI | Delhi winter shelter simulation' : page + ' · SANJEEVANI | Delhi simulation'
     if (previous.current !== page) {
       const target = coordinator ? heading : portalHeading
       target.current?.focus({preventScroll:true})
     }
     previous.current = page
-  }, [page,coordinator])
+  }, [page,coordinator,home])
   function reset(key:string) {
     if (window.confirm('Start “' + key + '” from its original data? This discards edits, report decisions, placements and activity in this simulation.')) {
       simulation.invalidate()
@@ -122,14 +126,14 @@ function Workspace({presets,name,restart,shared}: {
           {!shared && <><RoleSwitcher role={role}/>
           <label className="picker"><span>Scenario</span>
             <select aria-label="Scenario" value={name} onChange={e=>reset(e.target.value)}>
-              {Object.keys(presets).map(key=><option key={key}>{key}</option>)}
+              {[...new Set([...Object.keys(presets),CITY])].map(key=><option key={key}>{key}</option>)}
             </select><ChevronDown/>
           </label>
           <button className="reset" title="Reset scenario" aria-label="Reset scenario" onClick={()=>reset(name)}><RotateCcw/><span>Reset</span></button></>}
         </header>
         {busy && <div role="status" className="request-note">Working on {busy.startsWith('reports') ? 'reports' : 'the simulation'}…</div>}
         {error && <div className="banner error" role="alert"><CircleAlert/>{error}<button onClick={() => setError('')} aria-label="Dismiss error"><X/></button></div>}
-        {page === 'Overview' && <Overview/>}
+        {!home && page === 'Overview' && <Overview/>}
         {/* Keep form trees alive, but mount a map only on the active page. */}
         <motion.div className="route" hidden={page !== 'Reports'} animate={{opacity:page === 'Reports' ? 1 : 0}} transition={{duration:.16}}><Reports/></motion.div>
         <div className="route" hidden={page !== 'Allocation'}><Allocation/></div>
@@ -142,6 +146,10 @@ function Workspace({presets,name,restart,shared}: {
 
 export default function App() {
   const link = useSharing()
+  const home = useSyncExternalStore(subscribePage,()=>!location.hash || location.hash==='#/') && !link.access
+  const [initial,seed] = useState<Result>()
+  const [preparing,prepare] = useState(false)
+  const [warning,warn] = useState('')
   const [presets,setPresets] = useState<Record<string,Preset>>({})
   const [name,setName] = useState('')
   const [epoch,setEpoch] = useState(0)
@@ -160,14 +168,36 @@ export default function App() {
       }).catch(e=>{ if (!controller.signal.aborted) setError(e instanceof Error ? e.message : 'Please retry.') })
     return () => controller.abort()
   },[retry])
+  async function start(key:string,guide=false,enter=false) {
+    if (preparing) return
+    prepare(true)
+    warn('')
+    try {
+      const data=key===CITY && !presets[key] ? await request<Scenario>('scenario',{scenario:city()}) : presets[key].data
+      const result=guide ? await request<Result>('greedy',{scenario:snapshot(data)}) : undefined
+      if (enter && location.hash && location.hash!=='#/') return
+      seed(result)
+      if (key===CITY) setPresets(prev=>({...prev,[key]:{data,reports:[]}}))
+      setName(key)
+      setEpoch(v=>v+1)
+      if (enter) location.hash=href('Allocation')
+    } catch(e) {
+      const message=e instanceof Error ? e.message : 'Cannot load simulation. Please retry.'
+      if (enter) warn(message)
+      else link.warn(message)
+    } finally {prepare(false)}
+  }
   if (!name) return <div className="startup" role="status">
     <Brand/>Delhi simulation · Fictional data
     {error ? <><p>Cannot load scenarios. {error}</p>
       <button className="tool" onClick={()=>{setError('');setRetry(v=>v+1)}}>Retry</button></> : <p>{cloud ? 'Loading cloud scenarios…' : 'Loading scenarios…'}</p>}
   </div>
-  return <div className="local-app">
+  return <>
+  {home && <Landing link={link} busy={preparing} error={warning}
+    launch={large=>void start(large ? CITY : Object.keys(presets)[0], !large, true)}/>}
+  <div className="local-app" hidden={home}>
     <SharingBar link={link} name={name}/>
-    {link.access && !link.view ? <p>Delhi simulation ? Waiting for authorized access.</p> :
-    <Workspace shared={link.access ? link : undefined} key={epoch} presets={presets} name={name} restart={key=>{setName(key);setEpoch(v=>v+1)}}/>}
-  </div>
+    {link.access && !link.view ? <p>Delhi simulation · Waiting for authorized access.</p> :
+    <Workspace home={home} initial={initial} shared={link.access ? link : undefined} key={epoch} presets={presets} name={name} restart={key=>void start(key)}/>}
+  </div></>
 }

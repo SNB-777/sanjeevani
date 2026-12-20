@@ -14,6 +14,8 @@ The [hosted three-role simulation](https://main.d1n3cen9ozh3xq.amplifyapp.com/) 
 
 **Local P06.4A** adds optional [shared simulations](docs/P06_4A.md) with SQLite. Start the local server and Vite, select a preset, then use Share simulation. Keep each role invitation private. Standalone mode remains the default. The [P06.4B operator runbook](docs/P06_4B.md) covers the deployed shared simulation, owner-created invitations, IAM and rollback. See [owner-reported live checks](docs/AWS_CONTEXT.md).
 
+**Local P07 preview** opens on a Delhi winter illustration created for this project with Codex. Toggle the bed diagram or choose **Start guided demo** and then **Try Optimize** to compare the same three groups. **Explore city scale** opens a standalone fictional Delhi scenario with 40 groups, 160 people and 159 usable beds at 12 shelters. Choose Optimize, then select a marker to see its connections. Timed solver runs can vary. Check the returned proof status before drawing conclusions. Invited shared sessions still use the server presets.
+
 ## Local setup
 
 Use Windows PowerShell 5.1 from the repository root. This setup was prepared with Node.js 24.12.0, npm 11.6.2 and Python 3.13.1 on Windows x64. Create the virtual environment only if it is missing.
@@ -23,7 +25,7 @@ if (-not (Test-Path .\.venv\Scripts\python.exe)) { py -3.13 -m venv .venv }
 .\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
 .\.venv\Scripts\python.exe -m pip check
 .\.venv\Scripts\python.exe -m pytest -q
-node --test tests/report-state.mjs tests/coordinator.mjs tests/roles.mjs tests/cloud-api.mjs tests/shared.mjs
+node --test tests/report-state.mjs tests/coordinator.mjs tests/roles.mjs tests/cloud-api.mjs tests/shared.mjs tests/city.mjs
 Set-Location frontend
 npm.cmd ci
 npm.cmd run lint

@@ -36,11 +36,11 @@ function Queue({ data, result, selected, select, add, disabled }: View & {
       return <button key={g.id} aria-pressed={selected === g.id} onClick={() => select(g.id)}
         disabled={disabled} className={'item ' + (sid === null ? 'critical' : '')}>
         <span className="token">{g.id.length <= 4 ? g.id : <UsersRound/>}</span>
-        <span className="grow">
-          <b>{g.label || (g.id.length > 4 ? g.id : g.size + (g.size === 1 ? ' person' : ' people'))}
+        <span className="grow" title={g.id}>
+          <b>{g.label || g.size + (g.size === 1 ? ' person' : ' people')}
             {g.needs_access && <Accessibility aria-label="Step-free"/>}</b>
-          <small>{g.label && g.id.length > 4 && g.id + ' · '}
-            {(g.label || g.id.length > 4) && g.size + (g.size === 1 ? ' person · ' : ' people · ')}
+          <small>{g.id.length > 4 && <span className="incident-id" aria-label={g.id}>{g.id.length>10 ? g.id.slice(0,2)+'…'+g.id.slice(-6) : g.id} · </span>}
+            {g.label && g.size + (g.size === 1 ? ' person · ' : ' people · ')}
             {sid === null ? 'Unassigned' : sid ? (fixed ? data.arrived.some(([id])=>id===g.id) ? 'Arrived' : 'Incoming' : 'Proposed') : 'Awaiting placement'}
             {changed && ' · Changed'}</small>
         </span>
@@ -103,7 +103,7 @@ function Inspector({ data, result, selected, select, comparison, why, busy, edit
       </dl>
       <h3>Straight-line distances</h3>
       {data.shelters.map(s => <button className={'distance ' + (s.id === sid ? 'green' : '')} key={s.id} onClick={() => select(s.id)}>
-        <House size={16}/>{s.name}{s.id === sid && <Check size={16} className="green"/>}
+        <House size={16}/>{s.name}{!s.open ? ' · Closed' : group?.needs_access && !s.accessible ? ' · No step-free access' : ''}{s.id === sid && <Check size={16} className="green"/>}
         <b className="ml-auto">{fmt(data.distances[selected][s.id])} m</b>
       </button>)}
       {sid === null && <p className="alert">Unassigned. Review this group before proceeding.</p>}
@@ -183,6 +183,29 @@ function Results({ data, result, busy, run, editing, confirm, release }: {
 }
 
 
+function PlanGuide(){
+  const {guided, result, data, counts, busy, run} = useCoordinator()
+  const [closed,hide] = useState(false)
+  const base = result?.baseline
+  const gain = base && result ? result.plan.accommodated-base.accommodated : 0
+  const first = result?.plan.source==='Nearest First' && !result.coverage_status
+  const original = guided && counts.people===9 && counts.usable===9 && data.groups.length===3
+  if (closed || (!base && !first && data.groups.length<20)) return null
+  return <div className="plan-guide" aria-live="polite">
+    {base && result ? <>
+      <strong>Nearest First {base.accommodated} → Optimized {result.plan.accommodated}</strong>
+      <span>{gain>0 ? gain+' more '+(gain===1?'person':'people')+' placed. ' : 'Same number placed. '}
+      {original && gain===2 ? 'Groups of 3 and 2 share A. The group of 4 fits B.' :
+        result.coverage_status==='OPTIMAL' ? 'Maximum coverage proven.' : 'More people may fit. Maximum not proven.'}</span>
+    </> : first ? <>
+      <strong>Nearest First · {result.plan.accommodated} of {counts.people} placed</strong>
+      <span>{original && result.plan.accommodated===7 ? 'One bed free at each shelter. The last pair needs two together.' : 'Try optimizing all groups together.'}</span>
+      <button disabled={!!busy} onClick={()=>run('optimize')}>Try Optimize <ArrowRight/></button>
+    </> : <span>{counts.people} people · {counts.usable} usable beds. Select a group to focus the map.</span>}
+    <button aria-label="Dismiss guidance" onClick={()=>hide(true)}><X/></button>
+  </div>
+}
+
 export default function Allocation() {
   const {data, result, counts, page, selected, setSelected, save, analysis, recovery, comparison,
     apply, confirm, release, run, toggle, analyze, why, busy, clearInspection, setError} = useCoordinator()
@@ -223,6 +246,7 @@ export default function Allocation() {
       else if (open) close()
       else setList(false)
     }}}>
+    {!open && !list && <PlanGuide/>}
     <main>
       <div className="rail">
         <div className="scenario">

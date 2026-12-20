@@ -11,8 +11,14 @@ import type {Sharing} from './shared'
 
 export type Preset = {data: Scenario; reports: Report[]}
 
-export function useSimulation(preset: Preset, page: Destination, shared?:Sharing) {
-  const [local, setSession] = useState(() => startSession(preset.data, preset.reports))
+export function useSimulation(preset: Preset, page: Destination, shared?:Sharing, initial?:Result) {
+  const [local, setSession] = useState(() => {
+    const session = startSession(preset.data, preset.reports)
+    return initial ? complete(session,{result:initial},{
+      page:'Allocation', title:'Nearest First calculated',
+      detail:initial.plan.accommodated+' placed · '+initial.plan.unassigned+' awaiting',
+    }) : session
+  })
   const [gate] = useState(requestGate)
   const session = shared?.view ? hydrate(shared.view) : local
   const [localBusy, setBusy] = useState('')
@@ -260,7 +266,7 @@ export function useSimulation(preset: Preset, page: Destination, shared?:Sharing
     })
   }
   const counts = totals(session)
-  return {session, revision:shared?.view?.revision, shared:!!shared, page, role, managed, setManaged, changeOperations, stay, ...session, counts, busy, error, setError,
+  return {session, guided:!!initial && !shared && data===preset.data, revision:shared?.view?.revision, shared:!!shared, page, role, managed, setManaged, changeOperations, stay, ...session, counts, busy, error, setError,
     save, toggle, confirm, release, apply, analyze, run, why,
     comparison:shared && comparison?.revision !== shared.view?.revision ? undefined : comparison,
     analysis:shared && analysis?.revision !== shared.view?.revision ? undefined : analysis,
