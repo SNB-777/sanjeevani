@@ -10,7 +10,7 @@ This fictional example illustrates why the order of decisions matters. Other arr
 
 ## Project status
 
-The local three-role simulation for AWS Winter Hacks 2026 compares whole-group allocation methods, tests the value of an extra bed, and replans after a fictional shelter closes. All records and confirmations are synthetic and local to the current tab.
+The [hosted three-role simulation](https://main.d1n3cen9ozh3xq.amplifyapp.com/) for AWS Winter Hacks 2026 compares whole-group allocation methods, tests the value of an extra bed, and replans after a fictional shelter closes. All records and confirmations are synthetic and local to the current tab.
 
 ## Local setup
 
@@ -159,7 +159,7 @@ The frontend uses React, Vite, TypeScript, Tailwind CSS, Lucide React, Motion an
 
 ## AWS deployment preparation
 
-The [deployment guide](docs/deployment.md) covers the HTTP API v2 Lambda handler, hash-pinned Linux ZIP build, permissions, verification and future DynamoDB design. Local adapter tests run in the normal Python suite. The operator passed all 15 checks in one [private Lambda smoke batch](docs/AWS_CONTEXT.md#verified-private-batch) on synthetic fixtures. The [HTTP API guide](docs/HTTP_API.md) covers read-only planning, operator deployment, verification and cleanup. Public deployment and browser verification remain pending.
+The [deployment guide](docs/deployment.md) covers the HTTP API v2 Lambda handler, hash-pinned Linux ZIP build, permissions, verification and future DynamoDB design. Local adapter tests run in the normal Python suite. The operator passed all 15 checks in one [private Lambda smoke batch](docs/AWS_CONTEXT.md#verified-private-batch) on synthetic fixtures. The [HTTP API guide](docs/HTTP_API.md) covers read-only planning, operator deployment, verification and cleanup. The owner reported 21 successful HTTP checks and verified optimization on Amplify. See [manual hosting updates](docs/deployment.md#amplify-hosting) and the [shared-session proposal](docs/P06_4.md).
 
 Leave `VITE_API_BASE_URL` unset for the local Vite proxy and optional local extraction. To test the verified cloud API, set this public variable to its root HTTPS Mumbai API Gateway origin before starting Vite or building. Cloud reporting is manual and data stays scoped to the current simulation tab. Send fictional observations only. The demo remains stateless on the server, and Gemini is disabled by default on Lambda.
 

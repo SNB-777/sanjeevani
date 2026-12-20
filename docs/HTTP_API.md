@@ -1,6 +1,6 @@
 # HTTP API operator guide
 
-P06.3A is offline preparation. The [private Lambda](AWS_CONTEXT.md#verified-private-batch) has been verified by the operator. The HTTP API, its permissions, CORS and browser traffic still require live verification. The frontend remains a per-tab simulation. Never send real reports or personal details.
+The owner reported 21 successful HTTP checks and probes across the API deployment, including CORS and excluded routes. The local frontend used the verified API origin and POST /api/optimize returned HTTP 200. After manual Amplify deployment the owner added the exact origin `https://main.d1n3cen9ozh3xq.amplifyapp.com` to API Gateway CORS, redeployed the configuration to the `$default` stage and verified optimization from the [hosted app](https://main.d1n3cen9ozh3xq.amplifyapp.com/). P06.3B ran local tests only. The original creation script and receipt predate the production CORS change. Do not rerun creation on the existing API.
 
 ## Review the exposure first
 
@@ -10,7 +10,7 @@ The script creates `sanjeevani-http-api` without a quick-create target. Each exp
 
 Stage creation includes a default rate of 5 requests per second and a burst of 10. These are [best-effort throttling targets](https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-throttling.html), with no guarantee of a hard aggregate limit. The script checks the stage, deployment and throttle values before adding invocation grants. No access log destination, request bodies or data tracing are configured.
 
-[API Gateway handles CORS](https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-cors.html), including preflight responses. It ignores backend CORS headers. Leave Lambda unchanged. Allow only `http://127.0.0.1:5173` and `http://localhost:5173`, GET, POST, OPTIONS, Content-Type and no credentials. To include one reviewed production site before first creation, set `PRODUCTION_ORIGIN` in the API helper to its exact HTTPS origin. For a deployed API review and update its CORS list separately, deploy a new snapshot with throttles preserved, remove development origins when appropriate and repeat both positive and negative browser checks. Never rerun the creation script as an update.
+[API Gateway handles CORS](https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-cors.html), including preflight responses. It ignores backend CORS headers. Leave Lambda unchanged. Original creation settings allow only `http://127.0.0.1:5173` and `http://localhost:5173`, GET, POST, OPTIONS, Content-Type and no credentials. To include one reviewed production site before first creation, set `PRODUCTION_ORIGIN` in the API helper to its exact HTTPS origin. For a deployed API review and update its CORS list separately, deploy a new snapshot with throttles preserved, remove development origins when appropriate and repeat both positive and negative browser checks. Never rerun the creation script as an update.
 
 ## Route review
 
@@ -39,7 +39,7 @@ The Lambda adapter limits decoded requests to 8 KiB, or 24 KiB for the three rep
 
 **POST /api/reports/extract is omitted.** Cloud clients offer manual entry. No provider secrets or AI calls are needed. The local Vite proxy retains consent-based optional extraction.
 
-## Operator procedure
+## Original procedure for a fresh environment
 
 Review [PowerShell](../infrastructure/deploy_api.ps1), [the API helper](../infrastructure/deploy_api.py), [shared CLI safeguards](../infrastructure/deploy_lambda.py) and [HTTPS checks](../infrastructure/http_smoke.py). Use Windows PowerShell 5.1 from the repository root with the existing Python 3.13 environment and AWS CLI v2 supporting structured errors. Run only one operator session. Do not run the private Lambda creation script again.
 

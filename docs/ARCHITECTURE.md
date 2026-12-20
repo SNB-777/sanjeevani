@@ -1,6 +1,6 @@
 # SANJEEVANI architecture
 
-## Implemented locally
+## Current simulation
 
 The React, TypeScript and Vite frontend uses hash routes and one in-memory simulation per tab. Citizen, coordinator and shelter manager views share reports, plans, placements, supplies, issues and activity. Reset or refresh clears state. A role selection provides no authentication. MapLibre shows attributed tiles with straight-line estimates and an alternative list when the map is unavailable.
 
@@ -13,10 +13,4 @@ The local server and HTTP API v2 Lambda adapter call the same Python dispatcher.
 
 ## Verification boundary
 
-The [operator’s private Lambda batch](AWS_CONTEXT.md#verified-private-batch) passed all 15 direct invocations of the current ZIP with simulated API Gateway events. Browser connectivity, hosted static assets, live concurrency, authentication and persistent sessions remain unverified. See [AWS context](AWS_CONTEXT.md) for operating limits.
-
-## Future release decisions
-
-1. Review static HTTPS hosting, including Amplify eligibility and cost. The app defaults to relative `/api` paths and accepts a reviewed AWS origin via `VITE_API_BASE_URL`. The [HTTP API plan](HTTP_API.md) uses 16 explicit routes and gateway-managed CORS. Keep experimental extraction inaccessible. Restrict origins, methods, service invocation permissions, request sizes and rates. Verify signed-out and wrong-origin behavior. Exclude free text from logs.
-2. If shared sessions are needed, use a server-issued opaque simulation identifier, a bounded authoritative DynamoDB snapshot, an expected revision, atomic conditional updates and idempotent command IDs. Enforce expiry on reads and writes, with TTL cleanup later. Revalidate roles, capacity, reports, confirmations and transitions server-side. Return 409 for stale versions, refresh and replan. Two competing requests for the final bed must yield one accepted reservation. Poll only visible active sessions.
-3. Retain per-tab simulations if isolation and consistency cannot be demonstrated. Describe the limit to viewers. Bedrock is excluded and no live assistance or dispatch is provided.
+The [operator’s private Lambda batch](AWS_CONTEXT.md#verified-private-batch) passed all 15 direct invocations of the current ZIP with simulated API Gateway events. The owner also verified Amplify Hosting → API Gateway HTTP API → Lambda with a successful optimization. The public app uses 16 explicit routes, manual reporting and a build-time API origin. Gateway CORS includes the exact production origin. There are no accounts or persistent sessions. See the [P06.4 proposal](P06_4.md).

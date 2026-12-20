@@ -8,8 +8,10 @@ Use the [architecture](ARCHITECTURE.md) to separate demonstrated behavior from p
 | P06.1 adapter and Linux ZIP | Verified locally | Matching archive hashes, native inspection, regression and adapter tests. Prior solver feasibility is separate. |
 | P06.2A private deployment tooling | Verified locally | Run the Python suite including mocked CLI responses and PowerShell argument checks. No cloud access by the agent. |
 | Private runtime | Verified by operator | [All 15 checks passed](AWS_CONTEXT.md#verified-private-batch) on synthetic fixtures in one batch. |
-| P06.3A HTTP API | Prepared offline | [Operator guide](HTTP_API.md). Verify the approved stage, bounded HTTPS checks and browser traffic before claiming a live API. |
-| Hosted demo | Separate approval required | Review service costs, route list, protection, hosting, throttles and rollback. Test from a signed-out browser without localhost, including map failure, manual reporting and the actual API. |
+| P06.3A HTTP API | Verified by owner | 21 HTTP checks passed. |
+| Hosted demo | Verified by owner | Manual Amplify ZIP deployment, production CORS and hosted optimization. |
+| P06.3B packaging | Local checks | [ZIP workflow](deployment.md#amplify-hosting). No cloud changes. |
+| P06.4 | Proposed only | [Session design](P06_4.md). |
 | Shared state | Optional later milestone | Demonstrate session isolation, expiry, idempotency, stale-write rejection and last-bed contention before claiming cross-device sharing. |
 
 ## Private acceptance sequence

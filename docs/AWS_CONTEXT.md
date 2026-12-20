@@ -1,4 +1,10 @@
-# Private Lambda deployment context
+# Cloud deployment context
+
+## Public deployment · 20 December 2026
+
+The owner reported 21 successful HTTP checks and probes across the API deployment, including CORS and excluded routes. The local frontend used the verified API origin and POST /api/optimize returned HTTP 200. After manual Amplify deployment the owner added the exact origin `https://main.d1n3cen9ozh3xq.amplifyapp.com` to API Gateway CORS, redeployed the configuration to the `$default` stage and verified optimization from the [hosted app](https://main.d1n3cen9ozh3xq.amplifyapp.com/). P06.3B ran local tests only.
+
+There are 16 explicit application routes in Mumbai. Cloud Gemini remains disabled and excluded. The private deployment procedure below predates the public release. Monitor API traffic, hosting, Lambda and logs. See [manual updates](deployment.md#amplify-hosting).
 
 The operator deployed the private function `sanjeevani-backend` in Mumbai (`ap-south-1`) and verified this build by direct invocation. The earlier feasibility experiment was separate. The create-only script now stops on the existing function. Keep it for reproducibility, not for updates.
 
@@ -22,13 +28,13 @@ The [P06.3A HTTP API guide](HTTP_API.md) covers a separate public access decisio
 
 ## Access boundary
 
-The operator verified AWS CLI v2 login as IAM user `winter-hacks-dev`, a separate execution role `winter-hacks-lambda-execution-role` trusted by Lambda with basic logging, and scoped role passing. The developer has broader permissions than this exercise needs. Keep AWS commands with the operator. Never use root, request blanket access, inspect credential files or commit private account details. No IAM changes. Bedrock is excluded. Cloud Gemini stays disabled.
+Keep AWS commands with the operator. Never use root, request blanket access, inspect credential files or commit private account details. No IAM changes. Bedrock is excluded. Cloud Gemini stays disabled.
 
 | Principal | Operations for this exercise |
 | --- | --- |
 | Operator | [STS GetCallerIdentity](https://docs.aws.amazon.com/cli/latest/reference/sts/get-caller-identity.html) requires no explicit allow. Limit `lambda:GetFunctionConfiguration`, `lambda:CreateFunction` and `lambda:InvokeFunction` to the exact unqualified `sanjeevani-backend` ARN in the expected account and region. |
 | Operator passing a role | [iam:PassRole](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_use_passrole.html) for the existing role only with `iam:PassedToService` equal to `lambda.amazonaws.com`. The script constructs the ARN and never calls GetRole. |
-| Execution role | The operator verified `AWSLambdaBasicExecutionRole` and trust for `lambda.amazonaws.com`. Lambda can create a log group, create streams and write events. No database or storage access is needed. |
+| Execution role | Lambda can create a log group, create streams and write events. No database or storage access is needed. |
 
 These are required capabilities and reported setup. Planning cannot prove effective write permissions, role trust or future resource state.
 
