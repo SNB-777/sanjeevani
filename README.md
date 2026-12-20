@@ -1,43 +1,77 @@
+[![SANJEEVANI — An illustrated Delhi winter night and a lit shelter](docs/media/winter.jpg)](https://main.d1n3cen9ozh3xq.amplifyapp.com/)
+
 # SANJEEVANI
 
-[![SANJEEVANI. Nine beds. One cold night. A fictional Delhi winter shelter simulation.](docs/media/Delhi.png)](https://main.d1n3cen9ozh3xq.amplifyapp.com/)
+**Winter shelter planning for Delhi** · AWS Winter Hacks 2026
 
-**[Open the live demo](https://main.d1n3cen9ozh3xq.amplifyapp.com/)** · [Run locally](#run-locally) · [Architecture](docs/ARCHITECTURE.md) · [Technical guide](docs/GUIDE.md)
+[**TRY THE LIVE DEMO ↗**](https://main.d1n3cen9ozh3xq.amplifyapp.com/) · Select **Start guided demo** or **Explore city scale**. No sign-in required.
 
-## Nine people. Nine beds. Why is a pair still waiting?
+## Keep groups together
 
-Shelter A has five beds. B has four. Three groups arrive in order, with four, three and two people. The first group takes A, the nearest shelter. The next fits only at B. **Each building has one bed left. The pair needs two together.**
+Two shelters each have one bed left. A pair needs to stay together. Can a different assignment make room for both?
 
-Choose **Start guided demo → Try Optimize**. Watch what happens when the first four walk a little farther to B.
+![Moving the group of four to B lets groups of three and two share A. The plan improves from seven to nine people.](docs/media/Nine-beds.gif)
 
-![Nearest First places seven. Moving four to B leaves A for the groups of three and two, so all nine fit.](docs/media/Nine-beds.gif)
+| Simulation | Nearest | Plan | Gain |
+|---|---:|---:|---:|
+| Guided | 7 | **9 / 9** | **+2** |
+| Step-free | 4 | **9 / 9** | **+5** |
+| Delhi · 40 groups, 12 shelters | 149 | **158 / 160** | **+9** |
 
-Select **G1 → Why this shelter?** The solver tries the alternative. With G1 fixed at A, even the best possible plan places only seven.
+These are proposed placements. The first two results are optimal. The Delhi result is from one timed run. **Results vary** and maximum coverage remains unproven.
 
-| Owner-reported hosted run | Nearest First | Optimized plan | Additional people | Coverage proof |
-| --- | ---: | ---: | ---: | --- |
-| 3 groups · 2 shelters · 9 beds | 7 / 9 | 9 / 9 | **+2** | Optimal |
-| 40 groups · 12 shelters · 159 usable beds | 149 / 160 | 158 / 160 | **+9** | Feasible, maximum unproven |
+## From report to arrival
 
-These counts are **proposed placements**. Choose **Explore city scale** to run the larger standalone scenario. The inputs are fixed. Time-limited results can vary.
+- **Citizen** — Report a group’s location and needs in English or Hindi.
+- **Coordinator** — Review possible duplicates flagged by machine learning, compare plans and confirm placements.
+- **Shelter manager** — Record arrivals and flag shortages of blankets or meals.
 
-## Follow one group
+## Delhi at city scale
 
-1. **Citizen** — describe a fictional group in English or Hindi, check the details and choose a location.
-2. **Coordinator** — compare possible duplicate reports, decide which groups to count, then review and confirm placements. Confirmation reserves beds.
-3. **Shelter manager** — mark a group as arrived. The coordinator sees the group move from incoming to on site without counting the same beds twice.
+**40 groups ? 12 shelters ? 159 usable beds.** The owner recorded 149 ? 158 on AWS. This separate local run placed **152 of 160**. Select a shelter to see its assigned groups.
 
-Try all roles in one tab. The standalone role switcher grants no authority and a refresh resets the simulation. Shared sessions use private role-specific invitations, poll for updates and expire after 24 hours. The hosted app has no public session creation. The owner verified phone-to-desktop updates and refresh persistence.
+[![Rohini shelter and its proposed placements on the Delhi map](docs/media/city.png)](docs/media/city.png)
 
-## How it works
+## How the solver chooses
 
-**Allocation.** [OR-Tools CP-SAT](backend/allocation.py) keeps groups intact and respects available beds and step-free access. It first maximizes people placed. Only after proving that maximum does it minimize total person-metres. Distances are straight-line estimates. An independent validator checks assignments, and a timeout preserves the best valid plan found, including the greedy baseline.
+OR-Tools CP-SAT assigns each group to one compatible open shelter or leaves it waiting. Let $x_{gs}$ be 1 when group $g$ goes to shelter $s$, and 0 otherwise. Group size is $n_g$ and available beds are $b_s$.
 
-**Human review.** A logistic model ranks possible duplicates. It cannot merge or discard reports. On 2,791 held-out synthetic pairs, F1 was 0.6771 for the model and 0.6608 for the rules. [Evaluation and limitations](docs/ml-evaluation.md)
+$$
+\sum_s x_{gs}\le 1,\qquad \sum_g n_g x_{gs}\le b_s
+$$
 
-**Shared state.** In an owner-reported AWS test, two groups competed for the last three beds. One reservation succeeded, the other received HTTP 409, and a retry created no duplicate booking. [Verification notes](docs/AWS_CONTEXT.md)
+**First maximize people placed.** Only after proving that maximum does the solver fix coverage and minimize straight-line person-metres using distances $d_{gs}$.
 
-![Amplify serves React. API Gateway routes to Lambda in Mumbai. DynamoDB conditionally updates the session version to prevent double booking.](docs/media/AWS.png)
+$$
+\max \sum_{g,s} n_g x_{gs}
+$$
+
+$$
+\min \sum_{g,s} n_g d_{gs} x_{gs}
+$$
+
+Try **G1 ? Why this shelter?** Forcing the group of four into A caps coverage at seven. Moving them to B leaves all five beds in A for the three and the pair.
+
+## AWS architecture
+
+[![Amplify serves React. API Gateway calls Lambda in Mumbai. DynamoDB checks the session version before accepting a reservation.](docs/media/AWS.png)](docs/media/AWS.png)
+
+A shared update requires a matching revision and an unexpired session.
+
+$$
+v_{\rm submitted}=v_{\rm stored}\quad\land\quad t<t_{\rm expiry}
+$$
+
+In the [owner-verified test](docs/AWS_CONTEXT.md), two requests competed for three beds. One succeeded, one received **HTTP 409**, and retrying the winner created no duplicate. Invited roles poll for updates. Sessions expire after 24 hours. Public session creation is disabled. City mode is standalone.
+
+<details>
+<summary><strong>Technical evidence and documentation</strong></summary>
+
+[Architecture](docs/ARCHITECTURE.md) ? [Deployment](docs/deployment.md) ? [Original app screen](docs/media/Delhi.png)
+
+The duplicate model scored 0.6771 F1 against 0.6608 for rules on 2,791 held-out synthetic pairs. [Evaluation and limitations](docs/ml-evaluation.md)
+
+</details>
 
 ## Run locally
 
@@ -65,6 +99,6 @@ Open the URL Vite prints, usually `http://127.0.0.1:5173/`. [Tests, scenarios an
 
 Fictional Delhi simulation for AWS Winter Hacks 2026. No live availability, emergency response or field validation. Use synthetic details only. Gemini is off in production. The map needs WebGL and network access, with a schematic and list available offline.
 
-Built solo by **Shrey Brahmbhatt** with ChatGPT and Codex assistance. The landing artwork is original to this project. The comparison animation and architecture graphic were supplied by the project owner.
+Built solo by **Shrey Brahmbhatt** with ChatGPT and Codex assistance. The cover is AI-generated. The app illustration is original to this project. The comparison animation and architecture graphic were supplied by the project owner.
 
 Maps use [OpenFreeMap](https://openfreemap.org/), [OpenMapTiles](https://openmaptiles.org/) and [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL). React, Vite, Tailwind CSS and Motion use [MIT](https://opensource.org/license/mit). Lucide uses [ISC](https://opensource.org/license/isc). MapLibre GL JS, NumPy and scikit-learn use [BSD-3-Clause](https://opensource.org/license/bsd-3-clause). TypeScript and OR-Tools use [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0). Third-party licenses remain with their respective projects.
