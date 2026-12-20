@@ -47,6 +47,7 @@ coverage/
 *.zip
 *.log
 deployment-artifacts/
+.simulation/
 
 # Editors and operating systems
 .vscode/

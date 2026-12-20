@@ -46,8 +46,8 @@ export default function Citizen({hindi:h}:{hindi:boolean}) {
 }
 
 function Journey({hindi:h,reset}:{hindi:boolean; reset:()=>void}) {
-  const {data,reports,page,reportAction,busy,setError} = useCoordinator()
-  const [id] = useState(()=>reportReference(reports))
+  const {shared,data,reports,page,reportAction,busy,setError} = useCoordinator()
+  const [id,setId] = useState(()=>reportReference(reports))
   const [text,write] = useState('')
   const [values,setValues] = useState(initial)
   const [step,move] = useState(0)
@@ -104,7 +104,7 @@ function Journey({hindi:h,reset}:{hindi:boolean; reset:()=>void}) {
     const payload = {...values,id,description:text.trim(),confirmed:'yes',time:simulationTime(reports.length),
       lat:String(location.lat),lon:String(location.lon)}
     for (const [k,v] of Object.entries(payload)) form.set(k,v)
-    reportAction('add',{report:pendingReport(form)},()=>move(4))
+    reportAction('add',{report:pendingReport(form)},reference=>{if(reference)setId(reference);move(4)})
   }
   const full = reports.length>=15
   return <div className="journey">
@@ -129,14 +129,14 @@ function Journey({hindi:h,reset}:{hindi:boolean; reset:()=>void}) {
           <details><summary>{h?'उदाहरण चुनें':'Try a fictional example'}</summary>
             {examples.map((e,i)=><button className="example" key={i} onClick={()=>changeMessage(e[lang])}><MessageCircle/>{e[lang]}</button>)}
           </details>
-          {cloud ? <p className="hint">{h ? 'इस क्लाउड अभ्यास में AI सुझाव बंद हैं। विवरण खुद भरें।'
-            : 'AI suggestions are disabled in this cloud simulation. Enter details manually.'}</p> : <>
+          {cloud || shared ? <p className="hint">{h ? 'इस अभ्यास में AI सुझाव बंद हैं। विवरण खुद भरें।'
+            : 'AI suggestions are disabled in this simulation. Enter details manually.'}</p> : <>
           <label className="consent"><input type="checkbox" checked={consent} onChange={e=>allow(e.target.checked)}/>
             {h?'यह काल्पनिक है। केवल यह संदेश Google Gemini को भेजने की अनुमति है।':'This is fictional. I agree to send only this message to Google Gemini for suggestions.'}</label>
           <button className="tool filled" onClick={analyze} disabled={!text.trim() || !consent || !validText(text)}>
             <Sparkles/>{loading ? h?'जाँच जारी है…':'Reading your message…' : h?'AI से सुझाव लें':'Suggest details with AI'}</button>
           </>}
-          <button className={cloud ? "tool filled" : "manual"} disabled={!validText(text)} onClick={()=>move(1)}>{h?'खुद विवरण भरें':'Enter details manually'}<ArrowRight/></button>
+          <button className={cloud || shared ? "tool filled" : "manual"} disabled={!validText(text)} onClick={()=>move(1)}>{h?'खुद विवरण भरें':'Enter details manually'}<ArrowRight/></button>
         </fieldset>
         {loading && <p role="status">{h?'कृपया प्रतीक्षा करें।':'Checking counts and needs. You can edit the suggestions.'}</p>}
         {!validText(text) && <p role="alert" className="red">{h?'संपर्क विवरण हटाएँ।':'Remove any links or contact details.'}</p>}

@@ -11,8 +11,8 @@ Use the [architecture](ARCHITECTURE.md) to separate demonstrated behavior from p
 | P06.3A HTTP API | Verified by owner | 21 HTTP checks passed. |
 | Hosted demo | Verified by owner | Manual Amplify ZIP deployment, production CORS and hosted optimization. |
 | P06.3B packaging | Local checks | [ZIP workflow](deployment.md#amplify-hosting). No cloud changes. |
-| P06.4 | Proposed only | [Session design](P06_4.md). |
-| Shared state | Optional later milestone | Demonstrate session isolation, expiry, idempotency, stale-write rejection and last-bed contention before claiming cross-device sharing. |
+| P06.4A | Local only | [SQLite and three browser contexts](P06_4A.md). Isolated roles, expiry, conditional writes and last-bed races. |
+| P06.4B | Pending approval | Resolve SDK dependency alignment, protect creation, check live contention and verify deployed devices. |
 
 ## Private acceptance sequence
 

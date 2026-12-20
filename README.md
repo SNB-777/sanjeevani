@@ -10,7 +10,9 @@ This fictional example illustrates why the order of decisions matters. Other arr
 
 ## Project status
 
-The [hosted three-role simulation](https://main.d1n3cen9ozh3xq.amplifyapp.com/) for AWS Winter Hacks 2026 compares whole-group allocation methods, tests the value of an extra bed, and replans after a fictional shelter closes. All records and confirmations are synthetic and local to the current tab.
+The [hosted three-role simulation](https://main.d1n3cen9ozh3xq.amplifyapp.com/) for AWS Winter Hacks 2026 compares whole-group allocation methods, tests the value of an extra bed, and replans after a fictional shelter closes. The hosted demo uses fictional records in one tab.
+
+**Local P06.4A** adds optional [shared simulations](docs/P06_4A.md) with SQLite. Start the local server and Vite, select a preset, then use Share simulation. Keep each role invitation private. Standalone mode remains the default. Shared cloud access is pending review.
 
 ## Local setup
 
@@ -21,7 +23,7 @@ if (-not (Test-Path .\.venv\Scripts\python.exe)) { py -3.13 -m venv .venv }
 .\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
 .\.venv\Scripts\python.exe -m pip check
 .\.venv\Scripts\python.exe -m pytest -q
-node --test tests/report-state.mjs tests/coordinator.mjs tests/roles.mjs tests/cloud-api.mjs
+node --test tests/report-state.mjs tests/coordinator.mjs tests/roles.mjs tests/cloud-api.mjs tests/shared.mjs
 Set-Location frontend
 npm.cmd ci
 npm.cmd run lint

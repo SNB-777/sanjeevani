@@ -72,7 +72,8 @@ function Observation({row, label}: {row:Report; label:string}) {
 }
 
 function Comparison({row,analysis}: {row:Report; analysis:Analysis}) {
-  const {reports,busy,data,reportAction} = useCoordinator()
+  const {reports,busy,data,reportAction,revision} = useCoordinator()
+  const [reviewedAt] = useState(revision)
   const [candidate,choose] = useState('')
   const match = analysis.matches.find(m=>m.id === candidate) ?? analysis.matches[0]
   const other = match && reports.find(r=>r.id === match.id)
@@ -100,7 +101,10 @@ function Comparison({row,analysis}: {row:Report; analysis:Analysis}) {
       </details>
     </div>}
     <fieldset className="decision-wrap drawer" disabled={!!busy}>
-      <Decision data={data} current={row} decide={decision=>reportAction('review',{id:row.id,decision})}/>
+      <Decision data={data} current={row} decide={decision=>{
+        if (reviewedAt !== revision && !window.confirm('Session changed since comparison. Apply this decision after reviewing the latest group details?')) return
+        reportAction('review',{id:row.id,decision})
+      }}/>
     </fieldset>
   </>
 }
@@ -178,7 +182,7 @@ function NewReport({ coords, picking, pick, add, busy, cancel }: {
   coords?: Coordinates; picking: boolean; pick: () => void; add: (r: object) => void
   busy: boolean; cancel: () => void
 }) {
-  const {reports} = useCoordinator()
+  const {reports,shared} = useCoordinator()
   const [reference] = useState(()=>reportReference(reports))
   const [text, setText] = useState('')
   const [fictional, setFictional] = useState(false)
@@ -217,7 +221,7 @@ function NewReport({ coords, picking, pick, add, busy, cancel }: {
           <textarea name="description" rows={3} maxLength={160} value={text} readOnly={!!draft}
             onChange={e => { setText(e.target.value.replace(/[\r\n]+/g, ' ')); setFictional(false); setWarning('') }}/>
         </label>
-        {cloud ? <p className="hint">AI suggestions are disabled in this cloud simulation. Enter the report details manually.</p> : draft ? <>
+        {cloud || shared ? <p className="hint">AI suggestions are disabled in this simulation. Enter the report details manually.</p> : draft ? <>
           <Guidance draft={draft}/>
           <button className="tool" type="button" onClick={() => {
             setDraft(undefined); setFictional(false); setConfirmed(false)

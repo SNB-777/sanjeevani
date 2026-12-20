@@ -10,21 +10,22 @@ import { Capacity } from './Capacity'
 function Stockroom({s,incoming}:{s:Shelter; incoming:number}) {
   const {session,busy,changeOperations} = useCoordinator()
   const {stock} = operationsAt(session,s.id)
-  const [editing,edit] = useState(false)
+  const [original,edit] = useState<string>()
+  const editing = !!original
   const gaps = shortages(stock,incoming)
   return <section className="surface stock" id="stock">
     <div className="spread"><h2><Package/>Supplies</h2>
-      {!editing && <button className="tool" onClick={()=>edit(true)}><Pencil/>Update stock</button>}</div>
+      {!editing && <button className="tool" onClick={()=>edit(JSON.stringify(stock))}><Pencil/>Update stock</button>}</div>
     {editing ? <form className="drawer" onSubmit={e=>{
       e.preventDefault()
+      if (original !== JSON.stringify(stock) && !window.confirm('Inventory changed elsewhere. Replace the latest stock with this draft?')) return
       const form = new FormData(e.currentTarget)
       const next = Object.fromEntries(supplies.map(k=>[k,Number(form.get(k))])) as Stock
-      changeOperations(s.id,{type:'stock',stock:next})
-      edit(false)
+      changeOperations(s.id,{type:'stock',stock:next},()=>edit(undefined))
     }}>
       {supplies.map(k=><label key={k}>{k}<input type="number" name={k} min={0} max={10000} required defaultValue={stock[k]}/></label>)}
       <div className="pair"><button className="tool filled" disabled={!!busy}>Save inventory</button>
-        <button type="button" className="tool" onClick={()=>edit(false)}>Cancel</button></div>
+        <button type="button" className="tool" onClick={()=>edit(undefined)}>Cancel</button></div>
     </form> : supplies.map((k,i)=>{
       const gap = i===0 ? gaps.blankets : i===1 ? gaps.meals : 0
       return <div key={k} className="supply-row">
@@ -57,7 +58,7 @@ function PlacementList({s,arrived=false}:{s:Shelter;arrived?:boolean}) {
 function Status({s}:{s:Shelter}) {
   const {session,changeOperations,busy,toggle,data,save} = useCoordinator()
   const {issue} = operationsAt(session,s.id)
-  const [adjust,edit] = useState(false)
+  const [adjust,edit] = useState<string>()
   return <section className="surface" id="operations">
     <h2><Flag/>Operations</h2>
     {issue && <p className="suggestions">{issue.kind} · {issue.status}</p>}
@@ -73,19 +74,20 @@ function Status({s}:{s:Shelter}) {
     <h3>Bed settings</h3>
     {adjust ? <form className="drawer" onSubmit={e=>{
       e.preventDefault()
+      if (adjust !== JSON.stringify(s) && !window.confirm('Bed settings changed elsewhere. Replace the latest counts with this draft?')) return
       const fields = new FormData(e.currentTarget)
       const shelters = data.shelters.map(row=>row!==s ? row : {...s,capacity:Number(fields.get('capacity')),
         occupied:Number(fields.get('occupied')),reserved:Number(fields.get('reserved')),buffer:Number(fields.get('buffer'))})
-      save({...snapshot(data),shelters},s.id,()=>edit(false))
+      save({...snapshot(data),shelters},s.id,()=>edit(undefined))
     }}>
       <p className="sub">Exclude all groups listed in this portal from external counts.</p>
       <div className="pair">{(['capacity','occupied','reserved','buffer'] as const).map((key,i)=>
         <label key={key}>{['Capacity','External occupancy','External holds','Safety buffer'][i]}
           <input name={key} type="number" min={0} max={10000} required defaultValue={s[key]}/></label>)}</div>
       <div className="pair"><button className="tool filled" disabled={!!busy}>Save beds</button>
-        <button className="tool" type="button" onClick={()=>edit(false)}>Cancel</button></div>
+        <button className="tool" type="button" onClick={()=>edit(undefined)}>Cancel</button></div>
     </form> : <div className="inline-tools">
-      <button className="tool" onClick={()=>edit(true)}>Edit capacity</button>
+      <button className="tool" onClick={()=>edit(JSON.stringify(s))}>Edit capacity</button>
       <button className="tool" disabled={!!busy} onClick={()=>{
         if (!s.open || window.confirm('Close '+s.name+' and send affected reservations for coordinator review?')) toggle(s.id)
       }}>{s.open?'Close shelter':'Reopen shelter'}</button>
@@ -133,7 +135,7 @@ export default function Manager() {
         <section className="surface"><h2>Group stays</h2>
           <PlacementList s={s}/><PlacementList s={s} arrived/>
         </section>
-        <Status key={JSON.stringify(s)} s={s}/>
+        <Status s={s}/>
       </div>
       <Stockroom s={s} incoming={confirmed}/>
     </div>

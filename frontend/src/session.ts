@@ -29,7 +29,7 @@ export type Action = Pick<Activity, 'page' | 'title' | 'detail'> & {role?: Role}
 
 export function startSession(data: Scenario, reports: Report[]) {
   return {data, reports, operations:new Map<string,Operations>(), result: undefined as Result | undefined, dirty: false,
-    simulationId: crypto.randomUUID(), events: [] as Activity[]}
+    simulationId: crypto.randomUUID() as string, events: [] as Activity[]}
 }
 export type Session = ReturnType<typeof startSession>
 type Update = Partial<Pick<Session,'data'|'reports'|'result'|'dirty'|'operations'>>

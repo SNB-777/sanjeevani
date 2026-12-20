@@ -16,6 +16,10 @@ import { Reports } from './Reports'
 import Shelters from './Shelters'
 import { Overview, History } from './Overview'
 
+import {useSharing} from './shared'
+import type {Sharing} from './shared'
+import SharingBar from './SharingBar'
+
 const DEMO_NAME = 'Duplicate reports'
 
 function Brand() {
@@ -44,11 +48,15 @@ function RoleSwitcher({role,hindi=false}: {role:Role; hindi?:boolean}) {
   </label>
 }
 
-function Workspace({presets,name,restart}: {
+function Workspace({presets,name,restart,shared}: {
+  shared?:Sharing;
   presets: Record<string,Preset>; name:string; restart:(name:string) => void
 }) {
-  const page = useSyncExternalStore(subscribePage, readPage)
-  const simulation = useSimulation(presets[name], page)
+  const route = useSyncExternalStore(subscribePage, readPage)
+  const roleScope = shared?.view?.role
+  const page = roleScope === 'Citizen' ? 'Citizen' : roleScope === 'Shelter manager' ? 'Manager'
+    : roleScope && (route==='Citizen' || route==='Manager') ? 'Overview' : route
+  const simulation = useSimulation(presets[name], page, shared)
   const {counts,busy,error,setError,role} = simulation
   const [hindi,setHindi] = useState(false)
   const citizen = page === 'Citizen'
@@ -74,20 +82,20 @@ function Workspace({presets,name,restart}: {
     }
   }
   return <Simulation.Provider value={simulation}>
-    <div className={'portal '+(citizen?'public':'management')} hidden={coordinator} lang={hi?'hi':'en'}>
+    {(!shared || !coordinator) && <div className={'portal '+(citizen?'public':'management')} hidden={coordinator} lang={hi?'hi':'en'}>
       <div className="portal-head" tabIndex={-1} ref={portalHeading}>
         <Brand/>
         <span>{hi ? 'दिल्ली · काल्पनिक अभ्यास' : 'Delhi simulation · Fictional data'}</span>
         {citizen && <button className="language" onClick={()=>setHindi(v=>!v)}>{hi?'English':'हिन्दी'}</button>}
-        <RoleSwitcher role={role} hindi={hi}/>
+        {!shared && <RoleSwitcher role={role} hindi={hi}/>}
       </div>
       {error && <div className="banner" role="alert">
         {citizen && hi ? 'विवरण और कनेक्शन जाँचें और फिर कोशिश करें।' : error}
         <button onClick={()=>setError('')} aria-label={hi?'बंद करें':'Dismiss'}><X/></button></div>}
-      <div hidden={!citizen} className="portal-body"><Citizen hindi={hindi}/></div>
-      <div hidden={page!=='Manager'} className="portal-body"><Manager/></div>
-    </div>
-    <div hidden={!coordinator} className={'shell ' + (compact ? 'compact ' : '') + 'on-' + page}>
+      {(!shared || citizen) && <div hidden={!citizen} className="portal-body"><Citizen hindi={hindi}/></div>}
+      {(!shared || !citizen) && <div hidden={page!=='Manager'} className="portal-body"><Manager/></div>}
+    </div>}
+    {(!shared || coordinator) && <div hidden={!coordinator} className={'shell ' + (compact ? 'compact ' : '') + 'on-' + page}>
       <div className="navigation">
         <Brand/>
         <nav aria-label="Coordinator">
@@ -111,13 +119,13 @@ function Workspace({presets,name,restart}: {
           <Brand/>
           <h1 ref={heading} tabIndex={-1}>{page}</h1>
           <div className="notice"><FlaskConical/>Delhi simulation · Fictional data</div>
-          <RoleSwitcher role={role}/>
+          {!shared && <><RoleSwitcher role={role}/>
           <label className="picker"><span>Scenario</span>
             <select aria-label="Scenario" value={name} onChange={e=>reset(e.target.value)}>
               {Object.keys(presets).map(key=><option key={key}>{key}</option>)}
             </select><ChevronDown/>
           </label>
-          <button className="reset" title="Reset scenario" aria-label="Reset scenario" onClick={()=>reset(name)}><RotateCcw/><span>Reset</span></button>
+          <button className="reset" title="Reset scenario" aria-label="Reset scenario" onClick={()=>reset(name)}><RotateCcw/><span>Reset</span></button></>}
         </header>
         {busy && <div role="status" className="request-note">Working on {busy.startsWith('reports') ? 'reports' : 'the simulation'}…</div>}
         {error && <div className="banner error" role="alert"><CircleAlert/>{error}<button onClick={() => setError('')} aria-label="Dismiss error"><X/></button></div>}
@@ -128,11 +136,12 @@ function Workspace({presets,name,restart}: {
         <div className="route" hidden={page !== 'Shelters'}><Shelters/></div>
         {page === 'Activity' && <History/>}
       </div>
-    </div>
+    </div>}
   </Simulation.Provider>
 }
 
 export default function App() {
+  const link = useSharing()
   const [presets,setPresets] = useState<Record<string,Preset>>({})
   const [name,setName] = useState('')
   const [epoch,setEpoch] = useState(0)
@@ -156,5 +165,9 @@ export default function App() {
     {error ? <><p>Cannot load scenarios. {error}</p>
       <button className="tool" onClick={()=>{setError('');setRetry(v=>v+1)}}>Retry</button></> : <p>{cloud ? 'Loading cloud scenarios…' : 'Loading scenarios…'}</p>}
   </div>
-  return <Workspace key={epoch} presets={presets} name={name} restart={key=>{setName(key);setEpoch(v=>v+1)}}/>
+  return <div className={cloud?'':'local-app'}>
+    {!cloud && <SharingBar link={link} name={name}/>}
+    {link.access && !link.view ? <p>Delhi simulation ? Waiting for authorized access.</p> :
+    <Workspace shared={link.access ? link : undefined} key={epoch} presets={presets} name={name} restart={key=>{setName(key);setEpoch(v=>v+1)}}/>}
+  </div>
 }

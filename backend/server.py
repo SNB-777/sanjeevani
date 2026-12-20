@@ -2,10 +2,21 @@
 
 import json
 import socket
+from functools import lru_cache
+from pathlib import Path
 from time import monotonic
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from .api import dispatch, request_limit
+from .session_store import SQLite
+from .shared import BASE, handle
+
+
+@lru_cache
+def sessions():
+    folder = Path(__file__).resolve().parents[1] / ".simulation"
+    folder.mkdir(exist_ok=True)
+    return SQLite(folder / "local.sqlite3")
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -51,7 +62,10 @@ class Handler(BaseHTTPRequestHandler):
             body = self.rfile.read(length)
             if len(body) != length:
                 return self.reply(400, {"error": "Incomplete request"})
-            status, data = dispatch(self.command, self.path, body)
+            if self.command == "POST" and self.path in (BASE, BASE + "/read", BASE + "/command"):
+                status, data = handle(sessions(), self.path, body, self.headers.get("Authorization", ""))
+            else:
+                status, data = dispatch(self.command, self.path, body)
         except TimeoutError:
             return self.reply(408, {"error": "Request timed out"})
         except Exception:

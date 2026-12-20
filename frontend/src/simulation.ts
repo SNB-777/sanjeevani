@@ -6,15 +6,21 @@ import type { Report, ReviewResponse, Analysis } from './reportState'
 import { complete, requestGate, startSession, totals, unchanged, inventory, roleOf, updateOperations } from './session'
 import type { Action, Destination, Change } from './session'
 
+import {hydrate} from './shared'
+import type {Sharing} from './shared'
+
 export type Preset = {data: Scenario; reports: Report[]}
 
-export function useSimulation(preset: Preset, page: Destination) {
-  const [session, setSession] = useState(() => startSession(preset.data, preset.reports))
+export function useSimulation(preset: Preset, page: Destination, shared?:Sharing) {
+  const [local, setSession] = useState(() => startSession(preset.data, preset.reports))
   const [gate] = useState(requestGate)
-  const [busy, setBusy] = useState('')
+  const session = shared?.view ? hydrate(shared.view) : local
+  const [localBusy, setBusy] = useState('')
+  const busy = shared?.busy || localBusy
   const [error, setError] = useState('')
-  const [comparison, setComparison] = useState<Comparison>()
-  const [analysis, setAnalysis] = useState<Marginal>()
+  const [comparison, setComparison] = useState<Comparison & {revision?:number}>()
+  const [analysis, setAnalysis] = useState<Marginal & {revision?:number}>()
+  const [dismissed, dismissRecovery] = useState<number>()
   const [recovery, setRecovery] = useState<Recovery['report']>()
   const [selected, setSelected] = useState('')
   const [rid, setRid] = useState('')
@@ -48,6 +54,7 @@ export function useSimulation(preset: Preset, page: Destination) {
   function clearInspection() {
     setComparison(undefined)
     setAnalysis(undefined)
+    dismissRecovery(shared?.view?.revision)
     setRecovery(undefined)
   }
 
@@ -109,6 +116,13 @@ export function useSimulation(preset: Preset, page: Destination) {
       page:'Allocation', title: removed ? 'Group removed' : data.groups.some(g => g.id === id) ? 'Group updated' : 'Group created',
       detail: removed?.id ?? id,
     }
+    if (shared) {
+      const row = shelter ?? next.groups.find(g=>g.id===id)
+      if (removed) return shared.command('remove',{group:removed.id},done)
+      if (shelter && prior && !prior.open && shelter.open) return shared.command('reopen',{shelter:id},done)
+      if (!shelter) return shared.command('group',{row,order:next.groups.findIndex(g=>g.id===id)+1},done)
+      return shared.command('edit',{row,reviewed},done)
+    }
     const payload = editingShelter ? {shelter,reviewed} : {scenario:next}
     execute<Scenario>(editingShelter ? 'shelter' : 'scenario', payload, value => {
       install(value, action ?? {...event,role})
@@ -116,12 +130,17 @@ export function useSimulation(preset: Preset, page: Destination) {
     })
   }
 
-  function reportAction(action: 'add'|'analyze'|'review', fields: object, done?: () => void) {
+  function reportAction(action: 'add'|'analyze'|'review', fields: object, done?: (reference?:string) => void) {
     if (busy) return
     if (action === 'add' && !canSubmit(reports,(fields as {report:Report}).report.id)) {
       setError('Already submitted or the inbox is full.')
       return
     }
+    if (shared) return shared.command<{analysis?:Analysis;reference?:string}>(action,fields,response=>{
+      if (action === 'analyze') setMatches(response.analysis)
+      else setMatches(undefined)
+      done?.(response.reference)
+    })
     execute<ReviewResponse>('reports/' + action, {reports, ...fields}, response => {
       const next = reviewedState(data, result, response)
       const id = response.id ?? rid
@@ -148,6 +167,7 @@ export function useSimulation(preset: Preset, page: Destination) {
   }
 
   function run(action: string) {
+    if (shared) return shared.command(action,{},clearInspection)
     execute<Result>(action, {}, value => {
       clearInspection()
       setSession(complete(session, {result:value, dirty:false}, {
@@ -167,6 +187,7 @@ export function useSimulation(preset: Preset, page: Destination) {
       setError('Closure blocked. People are on site. Review with the shelter manager. Record departures only when groups actually leave in the simulation.')
       return
     }
+    if (shared) return shared.command('close',{shelter:id},()=>setSelected(id))
     execute<Recovery>('close', {shelter:id, assignments}, value => {
       install(value.scenario, {role,page:'Shelters', title:'Shelter closed', detail:s.name + ' · ' +
         value.report.people + ' affected · ' + value.report.preserved.length + ' groups preserved'}, value.result)
@@ -175,10 +196,12 @@ export function useSimulation(preset: Preset, page: Destination) {
     })
   }
   function confirm() {
+    if (shared) return shared.command('confirm',{})
     execute<Scenario>('confirm', {assignments}, value =>
       install(value, {page:'Allocation', title:'Reservations confirmed', detail:counts.proposed + ' people newly expected'}, {plan:value.locked}))
   }
   function release() {
+    if (shared) return shared.command('release',{})
     save({...snapshot(data), confirmed:[]}, '', () => {}, {
       page:'Allocation', title:'Placements released', detail:data.confirmed.length + ' groups released',
     })
@@ -190,6 +213,7 @@ export function useSimulation(preset: Preset, page: Destination) {
     })
   }
   function analyze() {
+    if (shared) return shared.command<Marginal>('marginal',{},setAnalysis)
     execute<Marginal>('marginal', {}, value => {
       clearInspection()
       setSelected('')
@@ -199,17 +223,23 @@ export function useSimulation(preset: Preset, page: Destination) {
     })
   }
   function why(shelter: string) {
+    if (shared) return shared.command<Comparison>('counterfactual',{group:selected,shelter},setComparison)
     execute<Comparison>('counterfactual', {group:selected, shelter, assignments}, value => {
       setComparison(value)
       setSession(complete(session, {}, {page:'Allocation', title:'Alternative tested',
         detail:selected + ' at ' + shelter + ' · ' + value.alternative.plan.accommodated + ' placed'}))
     })
   }
-  function changeOperations(id:string, change:Change) {
+  function changeOperations(id:string, change:Change, done?:()=>void) {
     if (busy || (role === 'Shelter manager' && id !== managed)) return
+    if (shared) {
+      const {type,...fields} = change
+      return shared.command(type,{shelter:id,...fields},done)
+    }
     try {
       setError('')
       setSession(updateOperations(session,id,change,role))
+      done?.()
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Check this update.')
     }
@@ -220,6 +250,7 @@ export function useSimulation(preset: Preset, page: Destination) {
     if (busy || !g || !s || role !== 'Shelter manager') return
     const arrival = action === 'arrive'
     if (!arrival && !window.confirm('Record departure for '+group+'? This ends its stay and removes it from active demand.')) return
+    if (shared) return shared.command('stay',{group,shelter:managed,action})
     execute<Scenario>('stay', {group,shelter:managed,action}, value=>{
       const before = inventory(session,s).available
       const event = {role,page:'Shelters' as const,title:arrival ? 'Arrival confirmed' : 'Departure recorded',
@@ -229,8 +260,11 @@ export function useSimulation(preset: Preset, page: Destination) {
     })
   }
   const counts = totals(session)
-  return {session, page, role, managed, setManaged, changeOperations, stay, ...session, counts, busy, error, setError,
-    save, toggle, confirm, release, apply, analyze, run, why, comparison, analysis, recovery, clearInspection,
+  return {session, revision:shared?.view?.revision, shared:!!shared, page, role, managed, setManaged, changeOperations, stay, ...session, counts, busy, error, setError,
+    save, toggle, confirm, release, apply, analyze, run, why,
+    comparison:shared && comparison?.revision !== shared.view?.revision ? undefined : comparison,
+    analysis:shared && analysis?.revision !== shared.view?.revision ? undefined : analysis,
+    recovery:shared ? dismissed===shared.view?.revision ? undefined : shared.view?.recovery : recovery, clearInspection,
     selected, setSelected, rid, setRid, matches, inspect, reportAction, invalidate: gate.invalidate}
 }
 
